@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import './admin-messages.css';
 
 async function requestJson(url, options = {}) {
-    const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) }, ...options });
+    const { headers: extraHeaders, ...fetchOptions } = options;
+    const response = await fetch(url, { credentials: 'same-origin', ...fetchOptions, headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(extraHeaders || {}) } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || Object.values(data.errors || {}).flat().join(' ') || 'No se pudo completar la solicitud.');
     return data;

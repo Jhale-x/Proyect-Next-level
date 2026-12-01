@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import './utility-module.css';
 import { StudentList, StudentDetail, StudentEdit, StaffList, StaffDetail, StaffEdit } from './admin-records';
 import Qualifications from './qualifications';
+import AdminMessages from './admin-messages';
 
 const contacts = [
     ['Manuel Antonio Garay Rivera', '945412863'],
@@ -268,6 +269,7 @@ function Organizations({ data }) {
 }
 
 export default function UtilityModule({ data = {} }) {
+    if (data.module === 'admin-messages') return <AdminMessages data={data} />;
     if (data.module === 'admin-qualifications') return <Qualifications data={data} />;
     if (data.module === 'admin-student-list') return <StudentList data={data} />;
     if (data.module === 'admin-student-detail') return <StudentDetail data={data} />;

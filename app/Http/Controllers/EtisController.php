@@ -56,6 +56,25 @@ class EtisController extends Controller
             });
 
             $view = $role === 'administrador' ? 'Admin.eti' : 'Docentes.eti';
+            if ($role === 'administrador' && !request()->boolean('legacy')) {
+                $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-eta');
+                $pageData['eta'] = [
+                    'activities' => $actividades->map(fn ($activity) => [
+                        'activityId' => $activity->id_curso_actividad,
+                        'courseId' => $activity->id_curso,
+                        'name' => $activity->actividad,
+                        'percentage' => $activity->porcentaje,
+                    ])->values(),
+                    'levels' => $niveles->map(fn ($item) => ['id' => $item->id_nivel, 'name' => $item->nivel])->values(),
+                    'sections' => $secciones->map(fn ($item) => ['id' => $item->id_seccion, 'name' => $item->seccion])->values(),
+                    'faculties' => $facultades->map(fn ($item) => ['id' => $item->id_facultad, 'name' => $item->facultad])->values(),
+                ];
+                $pageData['endpoints'] = [
+                    'base' => url('/admin/eti'),
+                    'export' => url('/admin/eti/exportar'),
+                ];
+                return view('react.utility-module', ['moduleData' => $pageData]);
+            }
             return view($view, compact(
                 'niveles',
                 'grados',

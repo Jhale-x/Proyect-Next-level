@@ -1,0 +1,42 @@
+.nl-messages{max-width:1570px;margin:0 auto;padding:24px 3px 34px;color:#10294e;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.nl-messages *{box-sizing:border-box}
+.nl-messages__heading{margin-bottom:20px;padding:0 3px 16px;border-bottom:1px solid #e1e8f0}
+.nl-messages__heading span{color:#667b98;font-size:10px;font-weight:700;letter-spacing:2px}
+.nl-messages__heading h1{margin:5px 0;color:#0f2749;font:700 clamp(27px,3vw,36px)/1.15 Georgia,"Times New Roman",serif}
+.nl-messages__heading p{margin:0;color:#71819b;font-size:14px}
+.nl-messages__courses{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:13px}
+.nl-messages__courses>button{display:flex;align-items:center;gap:13px;min-height:90px;padding:16px;border:1px solid #e6ebf2;border-radius:12px;background:#fff;box-shadow:0 5px 17px rgba(15,39,73,.05);color:#123158;text-align:left;cursor:pointer}
+.nl-messages__courses>button:hover{border-color:#b01030;transform:translateY(-1px)}
+.nl-messages__courses>button>span{display:grid;width:48px;height:48px;place-items:center;border-radius:11px;background:#e9eff7;color:#0f2749;font-size:23px}
+.nl-messages__courses>button>div{display:flex;flex:1;flex-direction:column;gap:5px;min-width:0}
+.nl-messages__courses strong{font:700 16px Georgia,"Times New Roman",serif}
+.nl-messages__courses small{color:#71819b;font-size:10px;letter-spacing:.7px}
+.nl-messages__courses b{color:#b01030;font-size:24px}
+.nl-messages__overlay{position:fixed;z-index:1200;inset:0;display:grid;place-items:center;padding:18px;background:rgba(6,20,39,.54)}
+.nl-messages__panel{display:flex;width:min(620px,100%);max-height:min(760px,calc(100vh - 36px));flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 22px 70px rgba(5,20,41,.25)}
+.nl-messages__panel.is-chat{width:min(700px,100%)}
+.nl-messages__panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;border-bottom:1px solid #e9eef4;background:#f8fafd}
+.nl-messages__panel>header small{color:#7789a2;font-size:11px}
+.nl-messages__panel>header h2{margin:4px 0 0;color:#0f2749;font:700 19px Georgia,"Times New Roman",serif}
+.nl-messages__panel>header>button{width:34px;height:34px;border:1px solid #dce4ed;border-radius:8px;background:#fff;color:#36516f;font-size:23px;cursor:pointer}
+.nl-messages__body{display:flex;min-height:180px;flex-direction:column;gap:8px;overflow:auto;padding:14px}
+.nl-messages__body.is-chat{min-height:280px;background:#f4f7fb}
+.nl-messages__row{display:flex;flex-direction:column;gap:5px;padding:12px 13px;border:1px solid #e7edf4;border-radius:8px;background:#fff;color:#17385d;text-align:left;cursor:pointer}
+.nl-messages__row:hover{border-color:#aac0dc;background:#f8fafd}
+.nl-messages__row strong{font-size:13px}
+.nl-messages__row span,.nl-messages__row small{color:#71819b;font-size:12px}
+.nl-messages__search,.nl-messages__panel footer input{min-height:42px;padding:10px 12px;border:1px solid #d7e1ed;border-radius:8px;color:#243f62;font:13px "Segoe UI",Arial,sans-serif}
+.nl-messages__empty{margin:auto;padding:18px;color:#7889a0;text-align:center;font-size:13px}
+.nl-messages__bubble{align-self:flex-start;max-width:82%;padding:10px 12px;border:1px solid #e4eaf1;border-radius:12px 12px 12px 3px;background:#fff;color:#264360}
+.nl-messages__bubble.is-outgoing{align-self:flex-end;border-color:#d9e7f7;border-radius:12px 12px 3px 12px;background:#eaf2fb}
+.nl-messages__bubble strong{font-size:11px;color:#123158}
+.nl-messages__bubble p{margin:5px 0;color:#314a67;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.nl-messages__bubble small{color:#8797ad;font-size:10px}
+.nl-messages__panel>footer{padding:13px 15px;border-top:1px solid #e8edf3}
+.nl-messages__panel footer form{display:flex;gap:8px}
+.nl-messages__panel footer input{flex:1;min-width:0}
+.nl-messages__primary,.nl-messages__secondary{min-height:39px;padding:9px 13px;border:0;border-radius:7px;background:#b01030;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.nl-messages__primary:disabled{opacity:.5;cursor:not-allowed}
+.nl-messages__secondary{border:1px solid #dce4ed;background:#f2f5f9;color:#244363}
+.nl-messages__error{margin:10px 14px 0;padding:10px 12px;border:1px solid #efc6ce;border-radius:7px;background:#fff4f6;color:#9c1832;font-size:12px}
+@media(max-width:600px){.nl-messages{padding:18px 0 24px}.nl-messages__courses{grid-template-columns:1fr}.nl-messages__panel{max-height:calc(100vh - 24px)}.nl-messages__overlay{padding:12px}.nl-messages__panel>header{padding:14px}.nl-messages__body{padding:11px}.nl-messages__panel footer form{align-items:stretch}.nl-messages__panel footer .nl-messages__primary{padding:8px}}
