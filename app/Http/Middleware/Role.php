@@ -9,6 +9,24 @@ use Symfony\Component\HttpFoundation\Response;
 
 class Role
 {
+    /**
+     * The auxiliary role historically passed every docente route. Keep only
+     * the academic read/write endpoints whose controllers also enforce an
+     * assigned course-salon, plus explicitly role-aware gradebook endpoints.
+     */
+    private const AUXILIARY_DOCENTE_ROUTES = [
+        'GET docente/courses',
+        'GET docente/courses/{id_curso}/salones',
+        'GET docente/salones/{idSalon}/detalle',
+        'POST docente/salones/{idSalon}/guardar-notas',
+        'GET docente/salones/{idSalon}/export/{idCurso}',
+        'POST docente/salones/{idSalon}/import',
+        'GET docente/qualifications',
+        'GET docente/qualifications/cursos',
+        'GET docente/qualifications/cursos/{idCurso}/salones',
+        'GET docente/qualifications/cursos/{idCurso}/salones/{idSalon}/notas',
+    ];
+
     public function handle(Request $request, Closure $next, string $role): Response
     {
         if (!Auth::check()) {
@@ -18,9 +36,13 @@ class Role
         $userRol = strtolower(trim(Auth::user()->rol));
         $roleExpected = strtolower(trim($role));
 
-        // Si la ruta requiere rol 'docente', permitir también 'auxiliar'
-        if ($roleExpected === 'docente' && ($userRol === 'docente' || $userRol === 'auxiliar')) {
-            return $next($request);
+        if ($roleExpected === 'docente' && $userRol === 'auxiliar') {
+            $route = $request->route();
+            $routeKey = strtoupper($request->method()) . ' ' . ltrim((string) $route?->uri(), '/');
+
+            if (in_array($routeKey, self::AUXILIARY_DOCENTE_ROUTES, true)) {
+                return $next($request);
+            }
         }
 
         // Comparación normal para otros roles

@@ -8,6 +8,7 @@ use App\Models\Activity;
 class CursoActividad extends Model
 {
     protected $table = 'curso_actividades';
+    protected $primaryKey = 'id_curso_actividad';
 
     public function actividad()
     {

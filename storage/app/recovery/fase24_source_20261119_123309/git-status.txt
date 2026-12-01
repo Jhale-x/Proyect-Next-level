@@ -1,0 +1,335 @@
+ M app/Http/Controllers/CourseController.php
+ M app/Http/Controllers/LoginController.php
+ M app/Http/Controllers/Pagina_InstitucionalController.php
+ M app/Http/Controllers/UsersController.php
+ M package-lock.json
+ M package.json
+ M routes/web.php
+ D storage/framework/views/00bc5a95d7fc364a9f25d18311cfc3f8.php
+ D storage/framework/views/02ff6165daa65662b5be59d2d18f3f1a.php
+ D storage/framework/views/067fd80656a17d2afa5485d659cfdd2b.php
+ D storage/framework/views/18a0a042897993c033d13cd05f761c8b.php
+ D storage/framework/views/19f5110f508fcd87be89e0415e15c003.php
+ D storage/framework/views/26ad69c781402d5b4f98d413e5503dfc.php
+ D storage/framework/views/285eb4ef844fe8fd49d0370fef90673a.php
+ D storage/framework/views/2f2006cad4f3f210edb28458a5347c8c.php
+ D storage/framework/views/3a170ab380fbd2c8b72238d9d8623d44.php
+ D storage/framework/views/3c06911859a79f5bddcaa24af522c38a.php
+ D storage/framework/views/44645c93b6c430da600e576d4ef68196.php
+ D storage/framework/views/4544f2fb5f29c237786b00af2b34aa2a.php
+ D storage/framework/views/48c71eee0f19732296e0e74797c27ad6.php
+ D storage/framework/views/5618063393715b79e479342794b25d8e.php
+ D storage/framework/views/5c7ff1f67f0ead12fcc04d5d9d302e44.php
+ D storage/framework/views/5e5d47689a6699d9cfb16c22343815be.php
+ D storage/framework/views/5f5dc62aa57cfe342fa45b86a39010b0.php
+ D storage/framework/views/6160bf401c72f512fdcce9ee26c43afd.php
+ D storage/framework/views/70bff542bbcec00e2e1467ec8c8e2e9c.php
+ D storage/framework/views/734aeb5cc8c64304b4461f26d37aca13.php
+ D storage/framework/views/7e1140321d044eaad061c842d06aa7f5.php
+ D storage/framework/views/831e4d2822abb034f34d05da5ce0bdab.php
+ D storage/framework/views/a20a68c7fd5c9f8563cfa19ba2cd3890.php
+ D storage/framework/views/a3c0f0745f79cb06c43cff6cfe6dc787.php
+ D storage/framework/views/b2d7f47da0751d04106a613a9ac7da3d.php
+ D storage/framework/views/c16b7735802ecda8331f2c4f0625870c.php
+ D storage/framework/views/ce3a43c79e521f058b18008dcb6cbb2e.php
+ D storage/framework/views/d462101cf6c2dcbcf941fed87b08af6a.php
+ D storage/framework/views/d9e494ec9763ad1a06e2c0fc5b8c8f22.php
+ D storage/framework/views/e50c277d6346c65989641cbb2432e8f6.php
+ D storage/framework/views/fbbaf6e22482c5eb3f28e05814c7c6ec.php
+ D storage/framework/views/fc558a555adbf21176143591bf7d815e.php
+ M vite.config.js
+?? public/images/next-level-campus.png
+?? resources/js/react/admin-courses.jsx
+?? resources/js/react/admin-institucional.jsx
+?? resources/js/react/admin-users.jsx
+?? resources/js/react/admin.jsx
+?? resources/js/react/institucional.jsx
+?? resources/js/react/layouts/MainLayout.jsx
+?? resources/js/react/layouts/Sidebar.jsx
+?? resources/js/react/layouts/Topbar.jsx
+?? resources/js/react/layouts/layout.css
+?? resources/js/react/main.jsx
+?? resources/js/react/pages/admin/courses.css
+?? resources/js/react/pages/admin/courses.jsx
+?? resources/js/react/pages/admin/dashboard.css
+?? resources/js/react/pages/admin/dashboard.jsx
+?? resources/js/react/pages/admin/institucional.css
+?? resources/js/react/pages/admin/institucional.jsx
+?? resources/js/react/pages/admin/users.css
+?? resources/js/react/pages/admin/users.jsx
+?? resources/js/react/pages/institucional/institucional.css
+?? resources/js/react/pages/institucional/institucional.jsx
+?? resources/js/react/pages/login/login.css
+?? resources/js/react/pages/login/login.jsx
+?? resources/views/Admin/courses-react.blade.php
+?? resources/views/Admin/dashboard-react.blade.php
+?? resources/views/Admin/pagina-institucional-react.blade.php
+?? resources/views/Admin/users-react.blade.php
+?? resources/views/Auth/react-login.blade.php
+?? resources/views/pagina_institucional-react.blade.php
+?? resources/views/react-test.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Exports/SalonExport.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/ActivityController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/AlumnosController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/ApoderadoController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/CalendarController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/CalificacionesController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/Controller.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/CourseController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/DocenteController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/EtiController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/EtisController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/FacultadController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/GradoController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/ListadoController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/LoginController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/MatriculaController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/MessageController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/NivelController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/NotaController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/OrganizationController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/Pagina_InstitucionalController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/QualificationController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/SalonController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/SeccionController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/SuportController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/ToolController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/UsersController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/Web_Principal.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/asispController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Controllers/asistenciaController.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Http/Middleware/Role.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Activity.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Alumno.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Anuncio.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Apoderado.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Calendar.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Ciclo.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Course.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Cuota.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/CursoActividad.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/CursoSalon.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Docente.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/DocenteCurso.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Entorno.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Etis.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Facultad.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Grado.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Login.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Matricula.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Message.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Nivel.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/NivelEducativo.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Nota.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Organization.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Pagina_Institucional.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/PromedioETI.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Pruebas.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Qualification.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Salon.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Seccion.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Sede.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Suport.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/TipoCiclo.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Tool.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Turno.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/Universidade.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Models/User.php
+?? storage/app/recovery/fase24_source_20261119_123309/app/Providers/AppServiceProvider.php
+?? storage/app/recovery/fase24_source_20261119_123309/images/baner1.jpeg
+?? storage/app/recovery/fase24_source_20261119_123309/images/imagen10.jpg
+?? storage/app/recovery/fase24_source_20261119_123309/images/logo_footer.png
+?? storage/app/recovery/fase24_source_20261119_123309/images/logo_letras.png
+?? storage/app/recovery/fase24_source_20261119_123309/images/logo_letras1.png
+?? storage/app/recovery/fase24_source_20261119_123309/images/logo_letras2.png
+?? storage/app/recovery/fase24_source_20261119_123309/images/logo_letras3.png
+?? storage/app/recovery/fase24_source_20261119_123309/images/next-level-campus.png
+?? storage/app/recovery/fase24_source_20261119_123309/images/next-level-logo.png
+?? storage/app/recovery/fase24_source_20261119_123309/js/admin/course.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/admin/dashboard.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/admin/listado.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/admin/messages.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/alumno/cursos.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/alumno/messages.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/apoderado/cursos.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/app.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/auxiliar/messages.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/bootstrap.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/carrusel-docentes.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/carrusel-pilares.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/docentes/course.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/docentes/messages.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/hero-slider.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/login.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/login_user.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/marquee_principal.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/matricula_formulario.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/menu-mobile.js
+?? storage/app/recovery/fase24_source_20261119_123309/js/nav-scroll.js
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/0001_01_01_000001_create_cache_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/0001_01_01_000002_create_jobs_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151543_create_niveles_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151544_create_apoderados_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151544_create_grados_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151545_create_facultades_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151545_create_secciones_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151547_create_actividades_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_04_151547_create_cursos_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_06_014424_create_salones_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_06_151546_create_alumnos_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_06_151547_create_users_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_06_151548_create_curso_actividades_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_07_042129_create_docente_salon_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_02_16_00000_create_notas_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_03_01_000000_create_anuncios_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_03_01_010000_add_user_to_anuncios_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_03_18_142026_create_curso_salon_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_03_18_999999_create_messages_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_03_24_120000_normalize_school_schema.php
+?? storage/app/recovery/fase24_source_20261119_123309/migrations/2026_04_11_000001_add_unique_index_to_curso_actividades_table.php
+?? storage/app/recovery/fase24_source_20261119_123309/package-lock.json
+?? storage/app/recovery/fase24_source_20261119_123309/package.json
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/app.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/estilos-cursos.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/intranet.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/login_academia.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/login_colegio.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/marquee_principal.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/matricula_formulario.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/propuesta.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/css/web_principal.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/app.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/bootstrap.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/carrusel-docentes.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/carrusel-pilares.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/gestionAcademica.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/hero-slider.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/login.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/marquee_principal.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/matricula-check.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/menu-mobile.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/nav-scroll.js
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/admin-courses.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/admin-institucional.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/admin-users.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/admin.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/institucional.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/layouts/MainLayout.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/layouts/Sidebar.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/layouts/Topbar.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/layouts/layout.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/main.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/courses.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/courses.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/dashboard.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/dashboard.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/institucional.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/institucional.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/users.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/admin/users.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/institucional/institucional.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/institucional/institucional.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/login/login.css
+?? storage/app/recovery/fase24_source_20261119_123309/resources/js/react/pages/login/login.jsx
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/AlumnoDetalle.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/AlumnoEditar.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/ListadoAlumno.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/ListadoPersonal.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/PersonalDetalle.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/PersonalEditar.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/activity.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/calendar.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/courses-react.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/courses.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/dashboard-react.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/dashboard.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/eti.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/messages.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/organizations.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/pagina-institucional-react.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/pagina_institucional.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/qualifications.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/suport.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/tools.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/users-react.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Admin/users.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/activity.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/calendar.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/course_detail.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/courses.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/dashboard.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/eti.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/messages.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/organizations.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/pagina_institucional.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/qualifications.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/suport.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Alumno/tools.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/activity.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/calendar.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/courses.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/eti.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/pagina_institucional.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/qualifications.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/suport.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Apoderado/tools.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Auth/login_academia.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Auth/login_colegio.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Auth/login_user.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Auth/react-login.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/activity.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/calendar.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/courses.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/dashboard.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/eti.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/messages.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/organizations.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/pagina_institucional.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/qualifications.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/suport.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/Docentes/tools.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/auxiliar/Pagina_institucional.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/auxiliar/eta.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/auxiliar/messages.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/auxiliar/suport.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/auxiliar/tools.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/auxiliar/web.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/intranet.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/layouts/Adminlanding.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/layouts/Alumnoslanding.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/layouts/Apoderadolanding.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/layouts/Auxiliarlanding.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/layouts/Docentelanding.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/layouts/landing.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/matricula.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/matricula_formulario.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/pagina_institucional-react.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/pagina_institucional.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/partials/qualifications_dynamic.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/propuesta.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/react-test.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/usuario.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/resources/views/web_principal.blade.php
+?? storage/app/recovery/fase24_source_20261119_123309/routes/api.php
+?? storage/app/recovery/fase24_source_20261119_123309/routes/console.php
+?? storage/app/recovery/fase24_source_20261119_123309/routes/web.php
+?? storage/app/recovery/fase24_source_20261119_123309/vite.config.js
+?? storage/app/recovery/import_errors.txt
+?? storage/app/recovery/proyect_next_level_dataold_recovered.sql
+?? storage/app/recovery/proyect_next_level_recovery_import.sql
+?? storage/framework/sessions/DjaqtS2i4WI3LCG4ODJmFWWhZBRhiWtIR59SjYWb
+?? storage/framework/sessions/NZYhMUrPzNw7kMktGLogH2XagRdoCtJmry8YSNvg
+?? storage/framework/sessions/ZvA9rfhKoTCCR1ImkwJAP2tJPyipmvwJnccOM40H
+?? storage/framework/sessions/gaaTeBPzosWZw0d5ICQQHMewHOUunkaL2k8Mt28A
+?? storage/framework/sessions/lgEXjHSblx20pSzieKmxdH9twwvFl5JRQKYqraHK
+?? storage/framework/sessions/tVRJ62A4bEqEvxze6VQiZ6X80h2JiJcEPFdAXe1s
+?? storage/framework/views/0c6bb2e19a798ede0abd712894f34656.php
+?? storage/framework/views/179324f5756781871784efdf13371a10.php
+?? storage/framework/views/3e5f9ef534cb75671767790c49773b3e.php
+?? storage/framework/views/4057844974b3f32343a1624b6aed9ace.php
+?? storage/framework/views/71cd6a820f108b1b4af75ab90f71f6e4.php
+?? storage/framework/views/7416be7ef44029fc27d6ca8938338632.php
+?? storage/framework/views/cf2cb841bdf9cd287519c74208864613.php
+?? storage/framework/views/d24cca21c6e81cc937b8bda363028f4a.php
+?? storage/framework/views/df72950b422a84f3c85b992b632ef9bb.php
+?? storage/framework/views/f51c9e09e0f11f766189f32ea99900a7.php

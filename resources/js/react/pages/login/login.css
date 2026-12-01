@@ -1,0 +1,1036 @@
+:root {
+    --nl-blue: #0f2749;
+    --nl-blue-dark: #061d38;
+    --nl-blue-light: #173b68;
+    --nl-red: #b01030;
+    --nl-red-bright: #e31336;
+    --nl-white: #ffffff;
+    --nl-border: #dce3eb;
+    --nl-text: #182a40;
+    --nl-muted: #718096;
+    --nl-shadow: 0 22px 60px rgba(0, 0, 0, 0.24);
+    --nl-transition: 0.2s ease;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#react-app {
+    width: 100%;
+    min-width: 320px;
+    min-height: 100%;
+    margin: 0;
+}
+
+body {
+    color: var(--nl-text);
+    font-family: "Inter", "Segoe UI", Arial, sans-serif;
+}
+
+button,
+input {
+    font: inherit;
+}
+
+button,
+a {
+    -webkit-tap-highlight-color: transparent;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+}
+
+.school-login {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 56%) minmax(0, 44%);
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: #061d38 url("/images/next-level-campus.png") center / cover no-repeat;
+}
+
+/* Sombra institucional sobre la fotografía y panel azul diagonal. */
+.school-login::before,
+.school-login::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.school-login::before {
+    background: linear-gradient(115deg,
+        rgba(6, 29, 56, 0.93) 0%,
+        rgba(15, 39, 73, 0.88) 57%,
+        rgba(15, 39, 73, 0.66) 100%);
+    clip-path: polygon(0 0, 64% 0, 29% 100%, 0 100%);
+}
+
+.school-login::after {
+    background: linear-gradient(90deg,
+        rgba(6, 29, 56, 0.08) 0%,
+        rgba(6, 29, 56, 0.24) 54%,
+        rgba(6, 29, 56, 0.44) 100%);
+}
+
+.background-shapes {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Tonos y planos geométricos sutiles para dar profundidad al azul. */
+.shape-blue-section,
+.shape-blue-corner {
+    position: absolute;
+    inset: 0;
+}
+
+.shape-blue-section {
+    background: linear-gradient(145deg,
+        rgba(36, 82, 132, 0.22),
+        rgba(13, 44, 82, 0.08) 58%,
+        rgba(4, 24, 49, 0.16));
+    clip-path: polygon(39% 0, 64% 0, 29% 100%, 6% 100%);
+}
+
+/* Banda azul clara y translúcida que separa los dos planos. */
+.shape-blue-divider {
+    position: absolute;
+    top: -24%;
+    left: 42%;
+    width: clamp(120px, 15vw, 250px);
+    height: 150%;
+    background: linear-gradient(90deg,
+        rgba(151, 190, 228, 0.70) 0%,
+        rgba(151, 190, 228, 0.38) 24%,
+        rgba(151, 190, 228, 0) 50%,
+        rgba(151, 190, 228, 0.38) 76%,
+        rgba(151, 190, 228, 0.70) 100%);
+    transform: rotate(42deg);
+}
+
+.shape-blue-corner {
+    background: linear-gradient(145deg,
+        rgba(74, 119, 169, 0.18),
+        rgba(31, 71, 116, 0.02) 72%);
+    clip-path: polygon(0 0, 27% 0, 19% 16%, 0 29%);
+}
+
+/* Única franja roja, reducida y desvanecida hacia su extremo. */
+.shape-red-diagonal {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg,
+        rgba(227, 19, 54, 0.92) 0%,
+        rgba(176, 16, 48, 0.78) 46%,
+        rgba(176, 16, 48, 0.24) 86%,
+        rgba(176, 16, 48, 0) 100%);
+    clip-path: polygon(60% 0, 67% 0, 50% 25%, 44% 25%);
+}
+
+.shape-red-facet-top,
+.shape-red-facet-bottom {
+    position: absolute;
+    inset: 0;
+}
+
+.shape-red-facet-top {
+    background: rgba(227, 19, 54, 0.42);
+    clip-path: polygon(89% 0, 100% 0, 100% 9%, 96% 9%);
+}
+
+.shape-red-facet-bottom {
+    background: linear-gradient(135deg,
+        rgba(176, 16, 48, 0.66),
+        rgba(227, 19, 54, 0.34));
+    clip-path: polygon(0 72%, 3% 74%, 16% 100%, 8% 100%);
+}
+
+.shape-top-blue,
+.shape-bottom-red,
+.shape-bottom-red-light,
+.shape-left-decoration {
+    display: none;
+}
+
+.school-brand {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: clamp(48px, 10vh, 96px) 24px 15vh clamp(35px, 5vw, 84px);
+    color: var(--nl-white);
+}
+
+.school-header {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 22px;
+}
+
+.school-logo-small {
+    display: block;
+    width: clamp(92px, 8.5vw, 145px);
+    height: clamp(92px, 8.5vw, 145px);
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+
+.school-name {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.school-name h2 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(20px, 2vw, 32px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+}
+
+.school-location {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 3px;
+}
+
+.school-location span {
+    display: block;
+    width: clamp(24px, 4vw, 72px);
+    height: 1px;
+    flex: 0 0 auto;
+    background: rgba(255, 255, 255, 0.78);
+}
+
+.school-location p {
+    margin: 0;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.42em;
+    white-space: nowrap;
+}
+
+.brand-message {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 620px;
+    margin-top: clamp(92px, 14vh, 140px);
+}
+
+.brand-message h1 {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(39px, 3.5vw, 58px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -1.3px;
+}
+
+.brand-message h1 strong {
+    color: var(--nl-red-bright);
+    font-weight: 800;
+}
+
+.brand-line {
+    width: 60px;
+    height: 4px;
+    margin: 19px 0 17px;
+    border-radius: 2px;
+    background: var(--nl-red-bright);
+}
+
+.brand-message > p {
+    max-width: 550px;
+    margin: 0;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: clamp(17px, 1.35vw, 21px);
+    font-weight: 400;
+    line-height: 1.45;
+}
+
+.school-features {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: 100%;
+    max-width: 540px;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: clamp(20px, 3.2vw, 54px);
+    margin-top: auto;
+    padding-top: 32px;
+}
+
+.feature {
+    display: flex;
+    width: 125px;
+    min-width: 0;
+    flex: 0 1 125px;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    color: #fff;
+    text-align: center;
+}
+
+.feature-icon {
+    display: flex;
+    width: 76px;
+    height: 76px;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid rgba(116, 160, 204, 0.28);
+    border-radius: 17px;
+    background: rgba(6, 29, 56, 0.25);
+    color: var(--nl-red-bright);
+}
+
+.feature-icon svg {
+    width: 42px;
+    height: 42px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.feature span {
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.school-login-panel {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    align-items: center;
+    justify-content: center;
+    padding: 32px clamp(22px, 3.5vw, 56px);
+}
+
+.login-card {
+    position: relative;
+    z-index: 4;
+    width: 100%;
+    max-width: 610px;
+    padding: 28px clamp(28px, 3vw, 48px) 24px;
+    border: 1px solid rgba(220, 227, 235, 0.92);
+    border-radius: 22px;
+    background: #fff;
+    box-shadow: var(--nl-shadow);
+}
+
+.login-school-logo {
+    display: block;
+    width: clamp(150px, 13.5vw, 225px);
+    height: clamp(150px, 13.5vw, 225px);
+    margin: 0 auto 8px;
+    object-fit: contain;
+}
+
+.login-heading {
+    margin-bottom: 23px;
+    text-align: center;
+}
+
+.login-heading h1 {
+    margin: 0 0 5px;
+    color: var(--nl-blue);
+    font-size: clamp(30px, 2.2vw, 38px);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.6px;
+}
+
+.login-heading p {
+    max-width: 360px;
+    margin: 0 auto;
+    color: #52647c;
+    font-size: 17px;
+    line-height: 1.45;
+}
+
+.school-form {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.school-input {
+    display: flex;
+    width: 100%;
+    height: 56px;
+    min-width: 0;
+    align-items: center;
+    border: 1px solid var(--nl-border);
+    border-radius: 10px;
+    background: #fff;
+    transition: border-color var(--nl-transition), box-shadow var(--nl-transition);
+}
+
+.school-input:focus-within {
+    border-color: #7890ae;
+    box-shadow: 0 0 0 3px rgba(15, 39, 73, 0.08);
+}
+
+.school-input-icon {
+    display: flex;
+    width: 48px;
+    flex: 0 0 48px;
+    align-items: center;
+    justify-content: center;
+    color: #7f8b9a;
+}
+
+.school-input-icon svg {
+    width: 19px;
+    height: 19px;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.2;
+}
+
+.school-input input {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    flex: 1;
+    padding: 0 7px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--nl-blue);
+    font-size: 17px;
+}
+
+.school-input input::placeholder {
+    color: #98a1ad;
+    opacity: 1;
+}
+
+.password-eye {
+    display: flex;
+    width: 46px;
+    height: 100%;
+    flex: 0 0 46px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #8792a0;
+}
+
+.password-eye:hover {
+    color: var(--nl-blue);
+}
+
+.password-eye svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.login-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 2px 0 4px;
+}
+
+.remember {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--nl-blue);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.remember input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--nl-red);
+    cursor: pointer;
+}
+
+.login-options a {
+    color: var(--nl-red);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: right;
+    transition: color var(--nl-transition);
+}
+
+.login-options a:hover {
+    color: #870b24;
+    text-decoration: underline;
+}
+
+.login-submit {
+    display: flex;
+    width: 100%;
+    min-height: 56px;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    margin-top: 1px;
+    padding: 12px 18px;
+    border: 1px solid var(--nl-red);
+    border-radius: 10px;
+    background: var(--nl-red);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: 0 5px 13px rgba(176, 16, 48, 0.15);
+    transition: background var(--nl-transition), box-shadow var(--nl-transition), transform var(--nl-transition);
+}
+
+.login-submit:hover {
+    border-color: #920d27;
+    background: #920d27;
+    box-shadow: 0 7px 17px rgba(176, 16, 48, 0.22);
+    transform: translateY(-1px);
+}
+
+.login-submit:active {
+    transform: translateY(0);
+}
+
+.login-submit svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.login-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 19px 0 15px;
+    color: #8994a3;
+    font-size: 13px;
+    text-align: center;
+}
+
+.login-divider span {
+    height: 1px;
+    flex: 1;
+    background: #e1e6ed;
+}
+
+.login-divider b {
+    color: #8994a3;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.role-access {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+}
+
+.role-card {
+    display: flex;
+    min-width: 0;
+    min-height: 78px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 5px;
+    border: 1px solid #dce1e7;
+    border-radius: 11px;
+    background: #fff;
+    color: var(--nl-blue);
+    text-align: center;
+    transition: border-color var(--nl-transition), box-shadow var(--nl-transition), transform var(--nl-transition);
+}
+
+.role-card svg {
+    width: 23px;
+    height: 23px;
+    fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.role-card strong {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.role-card:hover {
+    border-color: var(--nl-red);
+    box-shadow: 0 5px 15px rgba(15, 39, 73, 0.1);
+    transform: translateY(-2px);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+    outline: 3px solid rgba(176, 16, 48, 0.38);
+    outline-offset: 3px;
+}
+
+.school-input input:focus-visible {
+    outline: none;
+}
+
+@media (max-width: 1200px) {
+    .school-login {
+        grid-template-columns: minmax(0, 53%) minmax(0, 47%);
+    }
+
+    .school-brand {
+        padding-left: 5%;
+        padding-right: 4%;
+    }
+
+    .school-header {
+        gap: 15px;
+    }
+
+    .school-logo-small {
+        width: 82px;
+        height: 82px;
+    }
+
+    .school-name h2 {
+        font-size: clamp(18px, 2vw, 27px);
+    }
+
+    .brand-message {
+        margin-top: clamp(65px, 10vh, 105px);
+    }
+
+    .brand-message h1 {
+        font-size: clamp(34px, 3.8vw, 48px);
+    }
+
+    .brand-message > p {
+        font-size: 16px;
+    }
+
+    .school-features {
+        gap: 14px;
+    }
+
+    .feature {
+        width: 96px;
+        flex-basis: 96px;
+    }
+
+    .feature-icon {
+        width: 62px;
+        height: 62px;
+        border-radius: 14px;
+    }
+
+    .feature-icon svg {
+        width: 34px;
+        height: 34px;
+    }
+
+    .school-login-panel {
+        padding: 22px 18px;
+    }
+
+    .login-card {
+        padding: 26px 22px 22px;
+    }
+
+    .login-school-logo {
+        width: 130px;
+        height: 130px;
+    }
+
+    .login-heading p {
+        font-size: 15px;
+    }
+
+    .role-card {
+        min-height: 70px;
+    }
+
+    .role-card strong {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 850px) {
+    .school-login {
+        grid-template-columns: 1fr;
+        overflow: visible;
+        background-position: center;
+    }
+
+    .school-login::before {
+        clip-path: polygon(0 0, 100% 0, 100% 60%, 0 100%);
+    }
+
+    .school-login::after {
+        background: linear-gradient(180deg,
+            rgba(6, 29, 56, 0.18) 0%,
+            rgba(6, 29, 56, 0.66) 100%);
+    }
+
+    .shape-blue-section {
+        clip-path: polygon(43% 0, 100% 0, 100% 20%, 16% 100%, 0 100%);
+    }
+
+    .shape-blue-corner {
+        clip-path: polygon(0 0, 58% 0, 48% 11%, 0 29%);
+    }
+
+    .shape-blue-divider {
+        top: 2%;
+        left: 56%;
+        width: 100px;
+        height: 115%;
+    }
+
+    .school-brand {
+        min-height: auto;
+        padding: 30px 7% 18px;
+    }
+
+    .school-logo-small {
+        width: 72px;
+        height: 72px;
+    }
+
+    .school-header {
+        gap: 13px;
+    }
+
+    .school-name h2 {
+        font-size: clamp(18px, 3.2vw, 25px);
+        white-space: normal;
+    }
+
+    .school-location {
+        justify-content: flex-start;
+        gap: 8px;
+    }
+
+    .school-location span {
+        width: 24px;
+    }
+
+    .school-location p {
+        font-size: 10px;
+        letter-spacing: 0.3em;
+    }
+
+    .brand-message {
+        max-width: 620px;
+        margin-top: 38px;
+    }
+
+    .brand-message h1 {
+        font-size: clamp(34px, 6vw, 48px);
+    }
+
+    .brand-message > p {
+        max-width: 500px;
+        font-size: 16px;
+    }
+
+    .brand-line {
+        width: 52px;
+        margin: 15px 0;
+    }
+
+    .school-features {
+        max-width: 560px;
+        gap: 12px;
+        margin-top: 28px;
+        padding-top: 0;
+    }
+
+    .feature {
+        width: auto;
+        flex: 1 1 0;
+        gap: 7px;
+    }
+
+    .feature-icon {
+        width: 50px;
+        height: 50px;
+    }
+
+    .feature-icon svg {
+        width: 28px;
+        height: 28px;
+    }
+
+    .feature span {
+        font-size: 12px;
+    }
+
+    .school-login-panel {
+        min-height: auto;
+        padding: 20px 7% 42px;
+    }
+
+    .login-card {
+        max-width: 500px;
+    }
+
+    .login-school-logo {
+        width: 105px;
+        height: 105px;
+    }
+
+    .shape-red-diagonal {
+        clip-path: polygon(73% 0, 82% 0, 59% 32%, 52% 32%);
+    }
+}
+
+@media (max-width: 520px) {
+    .school-login::before {
+        clip-path: polygon(0 0, 100% 0, 100% 64%, 0 100%);
+    }
+
+    .school-brand {
+        padding: 24px 20px 15px;
+    }
+
+    .school-logo-small {
+        width: 58px;
+        height: 58px;
+    }
+
+    .school-header {
+        gap: 10px;
+    }
+
+    .school-name h2 {
+        font-size: clamp(16px, 4vw, 21px);
+    }
+
+    .school-location {
+        gap: 6px;
+        margin-top: 2px;
+    }
+
+    .school-location span {
+        width: 17px;
+    }
+
+    .school-location p {
+        font-size: 9px;
+        letter-spacing: 0.24em;
+    }
+
+    .brand-message {
+        margin-top: 29px;
+    }
+
+    .brand-message h1 {
+        font-size: clamp(28px, 8vw, 38px);
+        letter-spacing: -0.8px;
+    }
+
+    .brand-message > p {
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .school-features {
+        gap: 5px;
+        margin-top: 22px;
+    }
+
+    .feature-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+    }
+
+    .feature-icon svg {
+        width: 24px;
+        height: 24px;
+    }
+
+    .feature span {
+        font-size: 10px;
+    }
+
+    .school-login-panel {
+        padding: 13px 15px 28px;
+    }
+
+    .login-card {
+        padding: 22px 17px 19px;
+        border-radius: 17px;
+    }
+
+    .login-school-logo {
+        width: 82px;
+        height: 82px;
+        margin-bottom: 8px;
+    }
+
+    .login-heading {
+        margin-bottom: 18px;
+    }
+
+    .login-heading h1 {
+        font-size: 27px;
+    }
+
+    .login-heading p {
+        font-size: 13px;
+    }
+
+    .school-form {
+        gap: 10px;
+    }
+
+    .school-input {
+        height: 48px;
+    }
+
+    .school-input input {
+        font-size: 14px;
+    }
+
+    .school-input-icon {
+        width: 40px;
+        flex-basis: 40px;
+    }
+
+    .password-eye {
+        width: 38px;
+        flex-basis: 38px;
+    }
+
+    .login-options {
+        gap: 7px;
+    }
+
+    .remember,
+    .login-options a {
+        font-size: 11px;
+    }
+
+    .login-submit {
+        min-height: 48px;
+        font-size: 15px;
+    }
+
+    .login-divider {
+        margin: 15px 0 12px;
+    }
+
+    .role-access {
+        gap: 5px;
+    }
+
+    .role-card {
+        min-height: 62px;
+        gap: 5px;
+        padding: 6px 3px;
+    }
+
+    .role-card svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .role-card strong {
+        font-size: 9px;
+    }
+}
+
+@media (max-width: 360px) {
+    .school-brand {
+        padding-right: 15px;
+        padding-left: 15px;
+    }
+
+    .school-login-panel {
+        padding-right: 11px;
+        padding-left: 11px;
+    }
+
+    .login-options {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

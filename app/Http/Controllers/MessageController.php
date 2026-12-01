@@ -11,6 +11,7 @@ use App\Models\Course;
 use App\Models\User;
 use App\Models\CursoSalon;
 use App\Models\Alumno;
+use App\Services\MessageAccessService;
 
 class MessageController extends Controller
 {
@@ -26,6 +27,16 @@ class MessageController extends Controller
     {
         // Trae cursos para el panel principal
         $cursos = Course::all();
+
+        if (!request()->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-messages');
+            $pageData['courses'] = $cursos->map(fn ($course) => ['id' => $course->id_curso, 'name' => $course->materia])->values();
+            $pageData['messagesEndpoints'] = [
+                'base' => url('/admin/messages'),
+                'reply' => route('admin.messages.responder'),
+            ];
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
 
         return view('Admin.messages', compact('cursos'));
     }
@@ -235,7 +246,11 @@ class MessageController extends Controller
 
     public function cursosDocente()
     {
-        return Course::select('id_curso', 'materia')->get();
+        $user = Auth::guard('web')->user();
+
+        return Course::query()->whereIn('id_curso', function ($query) use ($user) {
+            $query->select('id_curso')->from('docente_salon')->where('id_usuario', $user->id_usuario);
+        })->select('id_curso', 'materia')->orderBy('materia')->get();
     }
 
     // =====================================================
@@ -336,7 +351,11 @@ class MessageController extends Controller
 
     public function cursosAuxiliar()
     {
-        return Course::select('id_curso', 'materia')->get();
+        $user = Auth::guard('web')->user();
+
+        return Course::query()->whereIn('id_curso', function ($query) use ($user) {
+            $query->select('id_curso')->from('docente_salon')->where('id_usuario', $user->id_usuario);
+        })->select('id_curso', 'materia')->orderBy('materia')->get();
     }
 
     // =====================================================
@@ -451,48 +470,12 @@ class MessageController extends Controller
     // 📚 CURSOS DEL ALUMNO (SIDEBAR / GRID)
     // =====================================================
 
-    public function usuariosSalon(int $idCursoSalon)
+    public function usuariosSalon(int $idCursoSalon, Request $request, MessageAccessService $access)
     {
-        $cursoSalon = CursoSalon::findOrFail($idCursoSalon);
-        $q = request('q', '');
+        $actor = $access->actor($request);
+        $context = $access->context($idCursoSalon);
 
-        $alumnos = Alumno::where('id_salon', $cursoSalon->id_salon)
-            ->when($q, function ($query) use ($q) {
-                return $query->where('nombre', 'like', "%$q%")
-                    ->orWhere('apellido', 'like', "%$q%");
-            })
-            ->get()
-            ->map(fn($a) => [
-                'id' => $a->id_alumno,
-                'nombre' => $a->nombre . ' ' . $a->apellido,
-                'rol' => 'alumno',
-                'tipo' => 'alumno'
-            ]);
-
-        $docentes = User::join(
-            'docente_salon',
-            'users.id_usuario',
-            '=',
-            'docente_salon.id_usuario'
-        )
-            ->where('docente_salon.id_salon', $cursoSalon->id_salon)
-            ->where('docente_salon.id_curso', $cursoSalon->id_curso)
-            ->when($q, function ($query) use ($q) {
-                return $query->where('users.nombre', 'like', "%$q%")
-                    ->orWhere('users.apellido', 'like', "%$q%");
-            })
-            ->select('users.*')
-            ->get()
-            ->map(fn($u) => [
-                'id' => $u->id_usuario,
-                'nombre' => $u->nombre . ' ' . $u->apellido,
-                'rol' => $u->rol,
-                'tipo' => 'user'
-            ]);
-
-        return response()->json(
-            $docentes->concat($alumnos)->values()
-        );
+        return response()->json($access->recipients($actor, $context, $request->query('q')));
     }
 
     // public function cursosAlumno()
@@ -651,356 +634,292 @@ class MessageController extends Controller
             });
     }
 
-    public function salonesCurso(int $id_curso)
+    public function salonesCurso(int $id_curso, Request $request, MessageAccessService $access)
     {
-        return response()->json(
-            CursoSalon::with(['salon.grado', 'salon.seccion'])
-                ->where('id_curso', $id_curso)
-                ->get()
-                ->map(function ($item) {
+        $actor = $access->actor($request);
+        $query = CursoSalon::with(['salon.grado', 'salon.seccion'])->where('id_curso', $id_curso);
 
-                    return [
-                        'id_curso_salon' => $item->id_curso_salon,
-                        'salon' => [
-                            'grado' => optional($item->salon->grado)->grado ?? 'N/A',
-                            'seccion' => optional($item->salon->seccion)->seccion ?? 'N/A'
-                        ]
-                    ];
-                })
-        );
-    }
-
-    public function conversaciones(int $idSalon)
-    {
-        $adminId = Auth::user()->id_usuario;
-
-        $mensajes = Message::where('id_curso_salon', $idSalon)
-            ->orderByDesc('created_at')
-            ->get();
-
-        $conversaciones = [];
-
-        foreach ($mensajes as $m) {
-
-            if (
-                $m->id_emisor_usuario == $adminId &&
-                $m->id_receptor_usuario
-            ) {
-
-                $key = 'user_' . $m->id_receptor_usuario;
-
-                if (!isset($conversaciones[$key])) {
-
-                    $usuario = User::find($m->id_receptor_usuario);
-
-                    $conversaciones[$key] = [
-                        'id' => $usuario?->id_usuario,
-                        'tipo' => 'user',
-                        'nombre' => trim(
-                            ($usuario?->nombre ?? '') . ' ' .
-                                ($usuario?->apellido ?? '')
-                        ),
-                        'contenido' => $m->contenido,
-                        'fecha' => $m->created_at->format('d/m H:i')
-                    ];
-                }
-            } elseif (
-                $m->id_emisor_usuario == $adminId &&
-                $m->id_receptor_alumno
-            ) {
-
-                $key = 'alumno_' . $m->id_receptor_alumno;
-
-                if (!isset($conversaciones[$key])) {
-
-                    $alumno = Alumno::find($m->id_receptor_alumno);
-
-                    $conversaciones[$key] = [
-                        'id' => $alumno?->id_alumno,
-                        'tipo' => 'alumno',
-                        'nombre' => trim(
-                            ($alumno?->nombre ?? '') . ' ' .
-                                ($alumno?->apellido ?? '')
-                        ),
-                        'contenido' => $m->contenido,
-                        'fecha' => $m->created_at->format('d/m H:i')
-                    ];
-                }
-            } elseif (
-                $m->id_receptor_usuario == $adminId &&
-                $m->id_emisor_usuario
-            ) {
-
-                $key = 'user_' . $m->id_emisor_usuario;
-
-                if (!isset($conversaciones[$key])) {
-
-                    $usuario = User::find($m->id_emisor_usuario);
-
-                    $conversaciones[$key] = [
-                        'id' => $usuario?->id_usuario,
-                        'tipo' => 'user',
-                        'nombre' => trim(
-                            ($usuario?->nombre ?? '') . ' ' .
-                                ($usuario?->apellido ?? '')
-                        ),
-                        'contenido' => $m->contenido,
-                        'fecha' => $m->created_at->format('d/m H:i')
-                    ];
-                }
-            } elseif (
-                $m->id_receptor_usuario == $adminId &&
-                $m->id_emisor_alumno
-            ) {
-
-                $key = 'alumno_' . $m->id_emisor_alumno;
-
-                if (!isset($conversaciones[$key])) {
-
-                    $alumno = Alumno::find($m->id_emisor_alumno);
-
-                    $conversaciones[$key] = [
-                        'id' => $alumno?->id_alumno,
-                        'tipo' => 'alumno',
-                        'nombre' => trim(
-                            ($alumno?->nombre ?? '') . ' ' .
-                                ($alumno?->apellido ?? '')
-                        ),
-                        'contenido' => $m->contenido,
-                        'fecha' => $m->created_at->format('d/m H:i')
-                    ];
-                }
-            }
+        if ($actor['role'] === 'alumno') {
+            $salonId = Alumno::query()->whereKey($actor['id'])->value('id_salon');
+            $query->where('id_salon', $salonId);
+        } elseif ($actor['role'] !== 'administrador') {
+            $query->whereExists(function ($assignment) use ($actor) {
+                $assignment->selectRaw('1')->from('docente_salon as ds')
+                    ->whereColumn('ds.id_curso', 'curso_salon.id_curso')
+                    ->whereColumn('ds.id_salon', 'curso_salon.id_salon')
+                    ->where('ds.id_usuario', $actor['id']);
+            });
         }
 
-        return response()->json(array_values($conversaciones));
+        return response()->json($query->get()->map(fn ($item) => [
+            'id_curso_salon' => $item->id_curso_salon,
+            'salon' => [
+                'grado' => optional($item->salon->grado)->grado ?? 'N/A',
+                'seccion' => optional($item->salon->seccion)->seccion ?? 'N/A',
+            ],
+        ]));
     }
 
-    public function chat(
-        Request $request,
-        int $idCursoSalon
-    ) {
-        $admin = Auth::user();
+    public function conversaciones(int $idCursoSalon, Request $request, MessageAccessService $access)
+    {
+        $actor = $access->actor($request);
+        $context = $access->context($idCursoSalon);
+        $access->authorizeContext($actor, $context);
 
-        $tipo = $request->tipo;
-        $idUsuario = $request->usuario;
+        $query = Message::query()
+            ->where('id_curso_salon', $context->id_curso_salon)
+            ->where('id_curso', $context->id_curso);
 
-        $query = Message::where(
-            'id_curso_salon',
-            $idCursoSalon
-        );
-
-        if ($tipo === 'alumno') {
-
-            $query->where(function ($q) use ($admin, $idUsuario) {
-
-                $q->where(function ($sub) use ($admin, $idUsuario) {
-
-                    $sub->where('id_emisor_usuario', $admin->id_usuario)
-                        ->where('id_receptor_alumno', $idUsuario);
-                })->orWhere(function ($sub) use ($admin, $idUsuario) {
-
-                    $sub->where('id_emisor_alumno', $idUsuario)
-                        ->where('id_receptor_usuario', $admin->id_usuario);
-                });
+        if ($actor['type'] === 'alumno') {
+            $query->where(function ($messages) use ($actor) {
+                $messages->where('id_emisor_alumno', $actor['id'])
+                    ->orWhere('id_receptor_alumno', $actor['id']);
             });
         } else {
-
-            $query->where(function ($q) use ($admin, $idUsuario) {
-
-                $q->where(function ($sub) use ($admin, $idUsuario) {
-
-                    $sub->where('id_emisor_usuario', $admin->id_usuario)
-                        ->where('id_receptor_usuario', $idUsuario);
-                })->orWhere(function ($sub) use ($admin, $idUsuario) {
-
-                    $sub->where('id_emisor_usuario', $idUsuario)
-                        ->where('id_receptor_usuario', $admin->id_usuario);
-                });
+            $query->where(function ($messages) use ($actor) {
+                $messages->where('id_emisor_usuario', $actor['id'])
+                    ->orWhere('id_receptor_usuario', $actor['id']);
             });
         }
 
-        return response()->json(
-            $this->buildChatQuery($query)
-        );
+        $messages = $query->orderByDesc('created_at')->get();
+        $userIds = $messages->flatMap(fn ($message) => [$message->id_emisor_usuario, $message->id_receptor_usuario])
+            ->filter()->unique()->values();
+        $studentIds = $messages->flatMap(fn ($message) => [$message->id_emisor_alumno, $message->id_receptor_alumno])
+            ->filter()->unique()->values();
+        $users = User::query()->whereIn('id_usuario', $userIds)->get(['id_usuario', 'nombre', 'apellido', 'rol'])->keyBy('id_usuario');
+        $students = Alumno::query()->whereIn('id_alumno', $studentIds)->get(['id_alumno', 'nombre', 'apellido'])->keyBy('id_alumno');
+
+        $threads = [];
+        foreach ($messages as $message) {
+            $actorIsSender = $actor['type'] === 'alumno'
+                ? (int) $message->id_emisor_alumno === $actor['id']
+                : (int) $message->id_emisor_usuario === $actor['id'];
+
+            if ($actorIsSender) {
+                $recipientType = $message->id_receptor_alumno ? 'alumno' : ($message->id_receptor_usuario ? 'user' : null);
+                $recipientId = $message->id_receptor_alumno ?: $message->id_receptor_usuario;
+            } else {
+                $recipientType = $message->id_emisor_alumno ? 'alumno' : ($message->id_emisor_usuario ? 'user' : null);
+                $recipientId = $message->id_emisor_alumno ?: $message->id_emisor_usuario;
+            }
+
+            if (!$recipientType || !$recipientId
+                || !$access->canContact($actor, $context, $recipientType, (int) $recipientId)) {
+                continue;
+            }
+
+            $participant = $recipientType === 'alumno' ? $students->get($recipientId) : $users->get($recipientId);
+            if (!$participant) {
+                continue;
+            }
+
+            $threads[$recipientType . ':' . $recipientId] ??= [
+                'id' => (int) $recipientId,
+                'tipo' => $recipientType,
+                'nombre' => trim($participant->nombre . ' ' . $participant->apellido),
+                'contenido' => $message->contenido,
+                'fecha' => $message->created_at?->format('d/m H:i') ?? '',
+            ];
+        }
+
+        return response()->json(array_values($threads));
     }
-    public function buscarUsuarios(Request $request)
-    {
-        $q = $request->q ?? '';
 
-        $cursoSalon = CursoSalon::find($request->id_curso_salon);
-        if (!$cursoSalon) return response()->json([]);
-
-        $idSalon = $cursoSalon->id_salon;
-
-        $alumnos = Alumno::where('id_salon', $idSalon)
-            ->where(function ($q2) use ($q) {
-                $q2->where('nombre', 'like', "%$q%")
-                    ->orWhere('apellido', 'like', "%$q%");
-            })
-            ->limit(10)
-            ->get()
-            ->map(fn($a) => [
-                'id' => $a->id_alumno,
-                'nombre' => $a->nombre . ' ' . $a->apellido,
-                'role' => 'alumno'
-            ]);
-
-        $docentes = User::where('rol', 'docente')
-            ->where(function ($q2) use ($q) {
-                $q2->where('nombre', 'like', "%$q%")
-                    ->orWhere('apellido', 'like', "%$q%");
-            })
-            ->limit(10)
-            ->get()
-            ->map(fn($u) => [
-                'id' => $u->id_usuario,
-                'name' => $u->nombre . ' ' . $u->apellido,
-                'role' => 'docente'
-            ]);
-
-        return $alumnos->merge($docentes)->values();
-    }
-
-    public function storeAjax(Request $request)
+    public function chat(Request $request, int $idCursoSalon, MessageAccessService $access)
     {
         $validated = $request->validate([
-            'id_curso' => 'required|integer',
-            'id_curso_salon' => 'nullable|integer',
+            'tipo' => 'required|in:user,alumno',
+            'usuario' => 'required|integer|min:1',
+        ]);
+        $actor = $access->actor($request);
+        $context = $access->context($idCursoSalon);
+        $access->authorizeContext($actor, $context);
+        $recipientType = $validated['tipo'];
+        $recipientId = (int) $validated['usuario'];
+        $access->assertCanContact($actor, $context, $recipientType, $recipientId);
+
+        $query = Message::query()
+            ->where('id_curso_salon', $context->id_curso_salon)
+            ->where('id_curso', $context->id_curso)
+            ->where(function ($messages) use ($actor, $recipientType, $recipientId) {
+                if ($actor['type'] === 'alumno') {
+                    $messages->where(function ($pair) use ($actor, $recipientId) {
+                        $pair->where('id_emisor_alumno', $actor['id'])
+                            ->where('id_receptor_usuario', $recipientId);
+                    })->orWhere(function ($pair) use ($actor, $recipientId) {
+                        $pair->where('id_emisor_usuario', $recipientId)
+                            ->where('id_receptor_alumno', $actor['id']);
+                    });
+                    return;
+                }
+
+                if ($recipientType === 'alumno') {
+                    $messages->where(function ($pair) use ($actor, $recipientId) {
+                        $pair->where('id_emisor_usuario', $actor['id'])
+                            ->where('id_receptor_alumno', $recipientId);
+                    })->orWhere(function ($pair) use ($actor, $recipientId) {
+                        $pair->where('id_emisor_alumno', $recipientId)
+                            ->where('id_receptor_usuario', $actor['id']);
+                    });
+                    return;
+                }
+
+                $messages->where(function ($pair) use ($actor, $recipientId) {
+                    $pair->where('id_emisor_usuario', $actor['id'])
+                        ->where('id_receptor_usuario', $recipientId);
+                })->orWhere(function ($pair) use ($actor, $recipientId) {
+                    $pair->where('id_emisor_usuario', $recipientId)
+                        ->where('id_receptor_usuario', $actor['id']);
+                });
+            });
+
+        return response()->json($this->buildChatQuery($query));
+    }
+    public function buscarUsuarios(Request $request, MessageAccessService $access)
+    {
+        $validated = $request->validate([
+            'id_curso_salon' => 'required|integer|exists:curso_salon,id_curso_salon',
+            'q' => 'nullable|string|max:100',
+        ]);
+        $actor = $access->actor($request);
+        $context = $access->context((int) $validated['id_curso_salon']);
+
+        return response()->json($access->recipients($actor, $context, $validated['q'] ?? null));
+    }
+
+    public function buscarAlumnos(Request $request, MessageAccessService $access)
+    {
+        $validated = $request->validate([
+            'id_curso_salon' => 'required|integer|exists:curso_salon,id_curso_salon',
+            'q' => 'nullable|string|max:100',
+        ]);
+        $actor = $access->actor($request);
+        $context = $access->context((int) $validated['id_curso_salon']);
+
+        return response()->json($access->recipients($actor, $context, $validated['q'] ?? null)
+            ->where('tipo', 'alumno')->values());
+    }
+
+    public function storeAjax(Request $request, MessageAccessService $access)
+    {
+        $validated = $request->validate([
+            'id_curso' => 'required|integer|exists:cursos,id_curso',
+            'id_curso_salon' => 'required|integer|exists:curso_salon,id_curso_salon',
             'contenido' => 'required|string|max:2000',
             'tipo' => 'required|in:individual,grupo',
-            'destinatario_id' => 'nullable|integer',
+            'destinatario_id' => 'required_if:tipo,individual|nullable|integer|min:1',
+            'destinatario_tipo' => 'sometimes|in:user,alumno',
         ]);
+        $actor = $access->actor($request);
+        $context = $access->context((int) $validated['id_curso_salon']);
+        $access->authorizeContext($actor, $context);
+        abort_unless((int) $context->id_curso === (int) $validated['id_curso'], 422, 'El curso no corresponde al salón seleccionado.');
 
-        $user = Auth::user();
-        $alumno = Auth::guard('alumno')->user();
-
-        $miId = $alumno ? $alumno->id_alumno : $user->id_usuario;
-        $miTipo = $alumno ? 'alumno' : 'user';
-
-        $msg = [
-            'id_emisor' => $miId,
-            'emisor_tipo' => $miTipo,
-            'id_emisor_usuario' => $alumno ? null : $miId,
-            'id_emisor_alumno' => $alumno ? $miId : null,
-            'id_curso' => $validated['id_curso'],
-            'id_curso_salon' => $validated['id_curso_salon'],
-            'contenido' => $validated['contenido'],
-        ];
-
+        $recipientType = $validated['destinatario_tipo'] ?? 'user';
         if ($validated['tipo'] === 'individual') {
-            $msg['id_receptor'] = $validated['destinatario_id'];
-            $msg['receptor_tipo'] = 'user';
-            $msg['id_receptor_usuario'] = $validated['destinatario_id'];
+            $access->assertCanContact($actor, $context, $recipientType, (int) $validated['destinatario_id']);
         }
 
-        Message::create($msg);
+        $message = Message::create([
+            'id_emisor' => $actor['id'],
+            'emisor_tipo' => $actor['type'],
+            'id_emisor_usuario' => $actor['type'] === 'user' ? $actor['id'] : null,
+            'id_emisor_alumno' => $actor['type'] === 'alumno' ? $actor['id'] : null,
+            'id_receptor' => $validated['tipo'] === 'individual' ? (int) $validated['destinatario_id'] : null,
+            'receptor_tipo' => $validated['tipo'] === 'individual' ? $recipientType : null,
+            'id_receptor_usuario' => $validated['tipo'] === 'individual' && $recipientType === 'user'
+                ? (int) $validated['destinatario_id'] : null,
+            'id_receptor_alumno' => $validated['tipo'] === 'individual' && $recipientType === 'alumno'
+                ? (int) $validated['destinatario_id'] : null,
+            'id_curso' => $context->id_curso,
+            'id_curso_salon' => $context->id_curso_salon,
+            'contenido' => $validated['contenido'],
+        ]);
 
-        return response()->json(['status' => 'success']);
+        return response()->json(['status' => 'success', 'message_id' => $message->id]);
     }
 
-    public function iniciarConversacion(Request $request)
+    public function iniciarConversacion(Request $request, MessageAccessService $access)
     {
-        $request->validate([
-            'id_usuario' => 'required|integer',
+        $validated = $request->validate([
+            'id_usuario' => 'required|integer|min:1',
             'tipo' => 'required|in:user,alumno',
-            'id_curso_salon' => 'required|integer'
+            'id_curso_salon' => 'required|integer|exists:curso_salon,id_curso_salon',
         ]);
+        $actor = $access->actor($request);
+        $context = $access->context((int) $validated['id_curso_salon']);
+        $access->authorizeContext($actor, $context);
+        $access->assertCanContact($actor, $context, $validated['tipo'], (int) $validated['id_usuario']);
 
         return response()->json([
             'success' => true,
-            'id_usuario' => $request->id_usuario,
-            'tipo' => $request->tipo
-        ]);
-    }
-    public function responder(Request $request)
-    {
-        $request->validate([
-            'id_usuario'      => 'required|integer',
-            'tipo'            => 'required|in:user,alumno',
-            'id_curso'        => 'required|integer',
-            'id_curso_salon'  => 'required|integer',
-            'contenido'       => 'required|string|max:2000'
-        ]);
-
-        $admin = Auth::user();
-
-        $data = [
-            'id_emisor'          => $admin->id_usuario,
-            'emisor_tipo'        => 'user',
-            'id_emisor_usuario'  => $admin->id_usuario,
-            'id_emisor_alumno'   => null,
-
-            'id_curso'           => $request->id_curso,
-            'id_curso_salon'     => $request->id_curso_salon,
-            'contenido'          => $request->contenido,
-        ];
-
-        if ($request->tipo === 'alumno') {
-
-            $data['id_receptor'] = $request->id_usuario;
-            $data['receptor_tipo'] = 'alumno';
-            $data['id_receptor_alumno'] = $request->id_usuario;
-            $data['id_receptor_usuario'] = null;
-        } else {
-
-            $data['id_receptor'] = $request->id_usuario;
-            $data['receptor_tipo'] = 'user';
-            $data['id_receptor_usuario'] = $request->id_usuario;
-            $data['id_receptor_alumno'] = null;
-        }
-
-        $mensaje = Message::create($data);
-
-        return response()->json([
-            'success' => true,
-            'message_id' => $mensaje->id
+            'id_usuario' => (int) $validated['id_usuario'],
+            'tipo' => $validated['tipo'],
         ]);
     }
 
-    public function responderAlumno(Request $request)
+    public function responder(Request $request, MessageAccessService $access)
     {
-        $request->validate([
-            'id_usuario'      => 'required|integer',
-            'tipo'            => 'required|in:user,alumno',
-            'id_curso'        => 'required|integer',
-            'id_curso_salon'  => 'required|integer',
-            'contenido'       => 'required|string|max:2000'
+        $validated = $request->validate([
+            'id_usuario' => 'required|integer|min:1',
+            'tipo' => 'required|in:user,alumno',
+            'id_curso' => 'required|integer|exists:cursos,id_curso',
+            'id_curso_salon' => 'required|integer|exists:curso_salon,id_curso_salon',
+            'contenido' => 'required|string|max:2000',
+        ]);
+        $actor = $access->actor($request);
+        abort_unless($actor['type'] === 'user', 403);
+        $context = $access->context((int) $validated['id_curso_salon']);
+        $access->authorizeContext($actor, $context);
+        abort_unless((int) $context->id_curso === (int) $validated['id_curso'], 422, 'El curso no corresponde al salón seleccionado.');
+        $access->assertCanContact($actor, $context, $validated['tipo'], (int) $validated['id_usuario']);
+
+        $message = Message::create([
+            'id_emisor' => $actor['id'],
+            'emisor_tipo' => 'user',
+            'id_emisor_usuario' => $actor['id'],
+            'id_emisor_alumno' => null,
+            'id_receptor' => (int) $validated['id_usuario'],
+            'receptor_tipo' => $validated['tipo'],
+            'id_receptor_usuario' => $validated['tipo'] === 'user' ? (int) $validated['id_usuario'] : null,
+            'id_receptor_alumno' => $validated['tipo'] === 'alumno' ? (int) $validated['id_usuario'] : null,
+            'id_curso' => $context->id_curso,
+            'id_curso_salon' => $context->id_curso_salon,
+            'contenido' => $validated['contenido'],
         ]);
 
-        $alumno = Auth::guard('alumno')->user();
+        return response()->json(['success' => true, 'message_id' => $message->id]);
+    }
+    public function responderAlumno(Request $request, MessageAccessService $access)
+    {
+        $validated = $request->validate([
+            'id_usuario' => 'required|integer|min:1',
+            'tipo' => 'required|in:user',
+            'id_curso' => 'required|integer|exists:cursos,id_curso',
+            'id_curso_salon' => 'required|integer|exists:curso_salon,id_curso_salon',
+            'contenido' => 'required|string|max:2000',
+        ]);
+        $actor = $access->actor($request);
+        abort_unless($actor['type'] === 'alumno', 403);
+        $context = $access->context((int) $validated['id_curso_salon']);
+        $access->authorizeContext($actor, $context);
+        abort_unless((int) $context->id_curso === (int) $validated['id_curso'], 422, 'El curso no corresponde al salón seleccionado.');
+        $access->assertCanContact($actor, $context, 'user', (int) $validated['id_usuario']);
 
-        $data = [
-            'id_emisor'         => $alumno->id_alumno,
-            'emisor_tipo'       => 'alumno',
-
+        $message = Message::create([
+            'id_emisor' => $actor['id'],
+            'emisor_tipo' => 'alumno',
             'id_emisor_usuario' => null,
-            'id_emisor_alumno'  => $alumno->id_alumno,
-
-            'id_curso'          => $request->id_curso,
-            'id_curso_salon'    => $request->id_curso_salon,
-            'contenido'         => $request->contenido,
-        ];
-
-        if ($request->tipo === 'alumno') {
-
-            $data['id_receptor'] = $request->id_usuario;
-            $data['receptor_tipo'] = 'alumno';
-            $data['id_receptor_alumno'] = $request->id_usuario;
-            $data['id_receptor_usuario'] = null;
-        } else {
-
-            $data['id_receptor'] = $request->id_usuario;
-            $data['receptor_tipo'] = 'user';
-            $data['id_receptor_usuario'] = $request->id_usuario;
-            $data['id_receptor_alumno'] = null;
-        }
-
-        $mensaje = Message::create($data);
-
-        return response()->json([
-            'success' => true,
-            'message_id' => $mensaje->id_mensaje
+            'id_emisor_alumno' => $actor['id'],
+            'id_receptor' => (int) $validated['id_usuario'],
+            'receptor_tipo' => 'user',
+            'id_receptor_usuario' => (int) $validated['id_usuario'],
+            'id_receptor_alumno' => null,
+            'id_curso' => $context->id_curso,
+            'id_curso_salon' => $context->id_curso_salon,
+            'contenido' => $validated['contenido'],
         ]);
-    }
-}
+
+        return response()->json(['success' => true, 'message_id' => $message->id]);
+    }}

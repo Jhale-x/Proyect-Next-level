@@ -9,6 +9,7 @@ let salonActual = null;
 
 let actividadesActuales = [];
 let notasMap = {};
+let promediosActuales = {};
 
 // ===============================
 // 🔁 CAMBIO DE VISTAS
@@ -219,6 +220,7 @@ function abrirDetalle(idSalon) {
         .then(data => {
 
             actividadesActuales = data.actividades || [];
+            promediosActuales = data.promedios || {};
 
             notasMap = {};
             (data.notas || []).forEach(n => {
@@ -233,7 +235,7 @@ function abrirDetalle(idSalon) {
                     <th class="text-center">
                         ${act.actividad.actividad}
                         <br>
-                        <small class="text-muted">${act.porcentaje ?? 0}%</small>
+                        <small class="text-muted">${act.porcentaje === null || act.porcentaje === undefined ? 'Inválido' : `${act.porcentaje}%`}</small>
                     </th>
                 `;
             });
@@ -260,12 +262,16 @@ function abrirDetalle(idSalon) {
                             <td class="text-center">
                                 <input type="number"
                                     class="form-control form-control-sm text-center"
+                                    data-alumno="${alumno.id_alumno}"
+                                    data-actividad="${act.id_curso_actividad}"
+                                    min="0" max="20" step="0.01"
                                     value="${nota}">
                             </td>
                         `;
                     });
 
-                    body += `<td class="fw-bold text-center">-</td>`;
+                    const result = promediosActuales[alumno.id_alumno] || {};
+                    body += `<td class="fw-bold text-center" title="${result.estado_promedio || ''}">${result.promedio ?? '—'}</td>`;
                     body += `</tr>`;
                 });
             }
@@ -297,10 +303,10 @@ function guardarNotasDetalle() {
             'Content-Type': 'application/json',
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
         },
-        body: JSON.stringify({ notas })
+        body: JSON.stringify({ id_curso: Number(cursoActual), notas })
     })
         .then(r => r.json())
-        .then(resp => alert(resp.message))
+        .then(resp => { promediosActuales = resp.promedios || promediosActuales; abrirDetalle(salonActual); alert(resp.message); })
         .catch(err => console.error(err));
 }
 
@@ -320,9 +326,10 @@ function exportarNotas() {
 function importarNotas(formData) {
     fetch(`/docente/salones/${salonActual}/import`, {
         method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: formData
     })
-        .then(r => r.json())
+        .then(async r => { const data = await r.json(); if (!r.ok) throw new Error((data.errors || []).map(e => `${e.sheet}, fila ${e.row}, columna ${e.column}: ${e.message}`).join('\n') || data.message); return data; })
         .then(resp => alert(resp.message))
         .catch(err => console.error(err));
 }

@@ -70,7 +70,7 @@
                                                 <div class="text-muted small">Curso: {{ $actividad->materia }}</div>
                                             </div>
                                             <div class="text-end">
-                                                <span class="badge bg-secondary">{{ \\Carbon\\Carbon::parse($actividad->fecha_entrega)->format('d/m') }}</span>
+                                                <span class="badge bg-secondary">{{ \Carbon\Carbon::parse($actividad->fecha_entrega)->format('d/m') }}</span>
                                             </div>
                                         </div>
                                     </li>

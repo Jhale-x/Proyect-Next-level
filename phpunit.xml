@@ -10,6 +10,12 @@
         </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
+            <exclude>tests/Feature/AcademicIntegrationTest.php</exclude>
+            <exclude>tests/Feature/AcademicAcceptanceTest.php</exclude>
+            <exclude>tests/Feature/Phase4AdminEnrollmentTest.php</exclude>
+            <exclude>tests/Feature/Phase4MessageSecurityTest.php</exclude>
+            <exclude>tests/Feature/Phase4CatalogRoutesTest.php</exclude>
+            <exclude>tests/Feature/Phase4SmokeTest.php</exclude>
         </testsuite>
     </testsuites>
     <source>

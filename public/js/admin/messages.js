@@ -8,7 +8,25 @@ const AdminMessages = (() => {
 
     let lastHash = "";
 
+    function escapeHtml(value) {
+        const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+        return String(value ?? '').replace(/[&<>"']/g, character => entities[character]);
+    }
+
+    function roleLabel(role) {
+        return ({ administrador: 'Administrador', docente: 'Docente', auxiliar: 'Auxiliar', alumno: 'Alumno' })[String(role ?? '').toLowerCase()] ?? 'Usuario';
+    }
     function init() {
+        document.querySelectorAll('.conversation-card[data-course-id]').forEach(card => {
+            const openCourse = () => AdminMessages.abrirCurso(Number(card.dataset.courseId), card.dataset.courseName ?? '');
+            card.addEventListener('click', openCourse);
+            card.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openCourse();
+                }
+            });
+        });
         console.log("Mensajes Admin iniciado");
     }
 
@@ -46,10 +64,10 @@ const AdminMessages = (() => {
 
                 box.innerHTML = data.map(s => `
                     <div class="inbox-item"
-                        onclick="AdminMessages.abrirSalon(${s.id_curso_salon})">
+                        onclick="AdminMessages.abrirSalon(${Number(s.id_curso_salon)})">
 
                         <div class="inbox-name">
-                            ${s.salon?.grado ?? 'N/A'} - ${s.salon?.seccion ?? 'N/A'}
+                            ${escapeHtml(s.salon?.grado ?? 'N/A')} - ${escapeHtml(s.salon?.seccion ?? 'N/A')}
                         </div>
 
                         <div class="inbox-last">Ver conversaciones</div>
@@ -83,18 +101,18 @@ const AdminMessages = (() => {
 
                 box.innerHTML = data.map(c => `
                     <div class="inbox-item"
-                        onclick="AdminMessages.abrirChat(${c.id}, '${c.tipo}')">
+                        onclick="AdminMessages.abrirChat(${Number(c.id)}, '${c.tipo}')">
 
                         <div class="inbox-name">
-                            ${c.nombre}
+                            ${escapeHtml(c.nombre)}
                         </div>
 
                         <div class="inbox-last">
-                            ${c.contenido}
+                            ${escapeHtml(c.contenido)}
                         </div>
 
                         <div class="inbox-time">
-                            ${c.fecha}
+                            ${escapeHtml(c.fecha)}
                         </div>
                     </div>
                 `).join("");
@@ -145,13 +163,13 @@ const AdminMessages = (() => {
                         <div class="message-bubble ${esAdmin ? "outgoing" : "incoming"}">
                             <div class="bubble">
 
-                                <strong>${m.emisor?.name ?? 'Usuario'}</strong>
+                                <strong>${escapeHtml(m.emisor?.name ?? 'Usuario')}</strong>
                                 <br>
 
-                                ${m.contenido}
+                                ${escapeHtml(m.contenido)}
 
                                 <div class="small text-muted mt-1">
-                                    ${m.fecha}
+                                    ${escapeHtml(m.fecha)}
                                 </div>
 
                             </div>
@@ -237,15 +255,15 @@ const AdminMessages = (() => {
 
                 box.innerHTML = usuarios.map(u => `
                     <div class="user-item" 
-                        onclick="AdminMessages.selectarUsuario(${u.id}, '${u.tipo}', '${u.nombre}')">
+                        data-name="${escapeHtml(u.nombre)}" onclick="AdminMessages.selectarUsuario(${Number(u.id)}, '${u.tipo}', this.dataset.name)">
                         
                         <div class="user-icon">
                             ${u.tipo === 'alumno' ? '👤' : '👨‍🏫'}
                         </div>
 
                         <div class="user-info">
-                            <div class="user-name">${u.nombre}</div>
-                            <div class="user-role">${u.tipo === 'alumno' ? 'Alumno' : 'Docente'}</div>
+                            <div class="user-name">${escapeHtml(u.nombre)}</div>
+                            <div class="user-role">${escapeHtml(roleLabel(u.rol))}</div>
                         </div>
                     </div>
                 `).join("");

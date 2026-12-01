@@ -24,8 +24,6 @@ function abrirCurso(idCurso, nombreCurso) {
         .then(data => {
 
             let html = '';
-            let suma = 0;
-            let cantidad = 0;
 
             if (data.actividades.length === 0) {
 
@@ -45,8 +43,6 @@ function abrirCurso(idCurso, nombreCurso) {
 
                     if (act.nota !== null && act.nota !== undefined) {
                         nota = act.nota;
-                        suma += parseFloat(act.nota);
-                        cantidad++;
                     }
 
                     html += `
@@ -66,11 +62,9 @@ function abrirCurso(idCurso, nombreCurso) {
 
             tabla.innerHTML = html;
 
-            const promedio = cantidad > 0
-                ? (suma / cantidad).toFixed(2)
-                : '-';
-
-            document.getElementById('promedio-general').textContent = promedio;
+            document.getElementById('promedio-general').textContent = data.promedio === null
+                ? `— (${data.estado_promedio})`
+                : `${data.promedio} (${data.estado_promedio})`;
         })
         .catch(error => {
 

@@ -41,9 +41,9 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
 
         // TITULOS (como en la plantilla de ejemplo)
         // Dejar espacio para el logo en la esquina superior izquierda
-        $data[] = ['', '', 'RESULTADOS DEL ETI 2'];
+        $data[] = ['', '', 'RESULTADOS ACADÉMICOS'];
         $data[] = ['', '', strtoupper($this->curso->materia)];
-        $data[] = ['', '', '1ER TRIMESTRE'];
+        $data[] = ['', '', 'PROMEDIOS OFICIALES'];
         $data[] = [''];
 
         // ENCABEZADOS
@@ -54,6 +54,7 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
         }
 
         $header[] = 'PROMEDIO';
+        $header[] = 'ESTADO';
         $header[] = 'MERITO';
 
         $data[] = $header;
@@ -70,15 +71,13 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
                 $row['alumno']
             ];
 
-            $notas = array_slice($row, 1);
-
-            foreach ($notas as $n) {
+            foreach ($row['notas'] ?? [] as $n) {
                 $fila[] = $n;
             }
 
-            // promedio
-            $prom = count($notas) ? array_sum($notas) / count($notas) : 0;
-            $fila[] = round($prom, 2);
+            $average = $row['promedio'] ?? [];
+            $fila[] = $average['promedio'] ?? '';
+            $fila[] = $average['estado_promedio'] ?? '';
 
             // columna de mérito en blanco por defecto
             $fila[] = '';
@@ -161,8 +160,8 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
                     ]
                 ]);
 
-                // Columna PROMEDIO sin rotación
-                $promColIndex = $this->totalColumns - 1;
+                // Promedio y estado sin rotación
+                $promColIndex = $this->totalColumns - 2;
                 $promCol = $this->columnLetter($promColIndex);
                 $sheet->getStyle("{$promCol}{$headerRow}")->applyFromArray([
                     'alignment' => [
@@ -170,6 +169,11 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
                         'vertical' => 'center',
                         'textRotation' => 0
                     ]
+                ]);
+
+                $stateCol = $this->columnLetter($this->totalColumns - 1);
+                $sheet->getStyle("{$stateCol}{$headerRow}")->applyFromArray([
+                    'alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'textRotation' => 0]
                 ]);
 
                 // Columna MÉRITO sin rotación
@@ -185,8 +189,8 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
                 // Aumentar altura de la fila de encabezados para texto vertical
                 $sheet->getRowDimension($headerRow)->setRowHeight(100);
 
-                // PROMEDIO (penúltima columna) amarillo
-                $promColIndex = $this->totalColumns - 1;
+                // PROMEDIO (tercera columna desde el final) amarillo
+                $promColIndex = $this->totalColumns - 2;
                 $promCol = $this->columnLetter($promColIndex);
                 $sheet->getStyle("{$promCol}:{$promCol}")->applyFromArray([
                     'fill' => [
@@ -205,13 +209,14 @@ class SalonExport implements FromArray, WithEvents, WithDrawings
                 ]);
 
                 // Ajustar ancho de columnas de actividades (texto vertical)
-                for ($i = 3; $i <= $this->totalColumns - 2; $i++) {
+                for ($i = 3; $i <= $this->totalColumns - 3; $i++) {
                     $col = $this->columnLetter($i);
                     $sheet->getColumnDimension($col)->setWidth(8);
                 }
 
                 // Ancho para columnas especiales
                 $sheet->getColumnDimension($promCol)->setWidth(12); // PROMEDIO
+                $sheet->getColumnDimension($stateCol)->setWidth(22); // ESTADO
                 $sheet->getColumnDimension($meritoCol)->setWidth(12); // MÉRITO
 
                 // BORDES para toda la tabla

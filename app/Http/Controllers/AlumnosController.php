@@ -12,6 +12,7 @@ use App\Models\Course;
 use App\Models\Apoderado;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Storage;
 
@@ -49,6 +50,31 @@ class AlumnosController extends Controller
         $niveles = Nivel::all();
         $grados = Grado::all();
 
+        if (!$request->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-student-list');
+            $pageData['students'] = $alumnos->map(fn ($student) => [
+                'id' => $student->id_alumno,
+                'dni' => $student->dni,
+                'name' => trim($student->nombre . ' ' . $student->apellido),
+                'username' => $student->usuario,
+                'level' => $student->salon?->nivel?->nivel ?? 'N/A',
+                'grade' => $student->salon?->grado?->grado,
+                'section' => $student->salon?->seccion?->seccion,
+            ])->values();
+            $pageData['filters'] = [
+                'search' => $request->query('search', ''),
+                'nivel' => $request->query('nivel', ''),
+                'grado' => $request->query('grado', ''),
+                'levels' => $niveles->map(fn ($item) => ['id' => $item->id_nivel, 'name' => $item->nivel])->values(),
+                'grades' => $grados->map(fn ($item) => ['id' => $item->id_grado, 'name' => $item->grado])->values(),
+            ];
+            $pageData['links']['students'] = route('admin.alumnos.index');
+            $pageData['links']['createStudent'] = route('admin.alumnos.create');
+            $pageData['links']['studentShowBase'] = url('/admin/alumnos/detalle');
+
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
+
         return view('Admin.ListadoAlumno', compact('alumnos', 'niveles', 'grados'));
     }
 
@@ -57,6 +83,19 @@ class AlumnosController extends Controller
         $alumno = Alumno::with(['salon.nivel', 'salon.grado', 'salon.seccion'])
             ->findOrFail($id_alumno);
 
+        if (!request()->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-student-detail');
+            $pageData['student'] = [
+                'id' => $alumno->id_alumno, 'dni' => $alumno->dni,
+                'name' => trim($alumno->nombre . ' ' . $alumno->apellido), 'username' => $alumno->usuario,
+                'level' => $alumno->salon?->nivel?->nivel ?? 'N/A', 'grade' => $alumno->salon?->grado?->grado ?? 'N/A',
+                'section' => $alumno->salon?->seccion?->seccion ?? 'N/A', 'birthDate' => (string) $alumno->fecha_nacimiento,
+            ];
+            $pageData['links']['students'] = route('admin.alumnos.index');
+            $pageData['links']['studentEdit'] = route('admin.alumnos.edit', $alumno->id_alumno);
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
+
         return view('Admin.AlumnoDetalle', compact('alumno'));
     }
 
@@ -64,6 +103,27 @@ class AlumnosController extends Controller
     {
         $alumno = Alumno::with(['salon'])->findOrFail($id_alumno);
         $datos = $this->datosFormulario();
+
+        if (!request()->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-student-edit');
+            $pageData['student'] = [
+                'id' => $alumno->id_alumno, 'dni' => $alumno->dni, 'name' => $alumno->nombre,
+                'surname' => $alumno->apellido, 'username' => $alumno->usuario,
+                'birthDate' => (string) $alumno->fecha_nacimiento,
+                'levelId' => $alumno->salon?->id_nivel, 'gradeId' => $alumno->salon?->id_grado, 'sectionId' => $alumno->salon?->id_seccion,
+            ];
+            $pageData['options'] = [
+                'levels' => $datos['niveles']->map(fn ($item) => ['id' => $item->id_nivel, 'name' => $item->nivel])->values(),
+                'grades' => $datos['grados']->map(fn ($item) => ['id' => $item->id_grado, 'name' => $item->grado])->values(),
+                'sections' => $datos['secciones']->map(fn ($item) => ['id' => $item->id_seccion, 'name' => $item->seccion])->values(),
+            ];
+            $pageData['old'] = session()->getOldInput();
+            $pageData['errors'] = session('errors')?->all() ?? [];
+            $pageData['links']['students'] = route('admin.alumnos.index');
+            $pageData['links']['studentShow'] = route('admin.alumnos.show', $alumno->id_alumno);
+            $pageData['form'] = ['action' => route('admin.alumnos.update', $alumno->id_alumno)];
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
 
         return view('Admin.AlumnoEditar', array_merge($datos, compact('alumno')));
     }
@@ -130,90 +190,103 @@ class AlumnosController extends Controller
 
     public function store(Request $request)
     {
-
-
-        $request->validate([
-            'nombre'           => 'required|string|max:100',
-            'apellido'         => 'required|string|max:100',
-            'dni'              => 'required|unique:alumnos,dni',
+        $validated = $request->validate([
+            'nombre' => 'required|string|max:100',
+            'apellido' => 'required|string|max:100',
+            'dni' => 'required|numeric|digits:8|unique:alumnos,dni',
             'fecha_nacimiento' => 'required|date',
-            'usuario'          => 'required|unique:alumnos,usuario',
-            'contrasena'       => 'required|min:6',
-            'id_nivel'         => 'required',
+            'usuario' => 'required|string|max:255|unique:alumnos,usuario',
+            'contrasena' => 'required|min:6',
+            'id_nivel' => 'required|integer|exists:niveles,id_nivel',
+            'id_grado' => 'nullable|integer|exists:grados,id_grado',
+            'id_seccion' => 'nullable|integer|exists:secciones,id_seccion',
+            'id_facultad' => 'nullable|integer|exists:facultades,id_facultad',
+            'registrar_apoderado' => 'sometimes|boolean',
+            'apoderado_nombre' => 'nullable|string|max:100',
+            'apoderado_apellido' => 'nullable|string|max:100',
+            'apoderado_dni' => 'nullable|numeric|digits:8|unique:apoderados,dni',
         ]);
 
-        // =========================
-        // BUSCAR SALÓN
-        // =========================
-        $salonQuery = Salon::where('id_nivel', $request->id_nivel);
+        $facultySelected = $request->filled('id_facultad');
+        $gradeSelected = $request->filled('id_grado');
+        $sectionSelected = $request->filled('id_seccion');
+        $gradeSelectionComplete = $gradeSelected && $sectionSelected;
+        $gradeSelectionPartial = ($gradeSelected xor $sectionSelected);
+        $guardianRequested = $request->boolean('registrar_apoderado')
+            || $request->filled('apoderado_nombre')
+            || $request->filled('apoderado_apellido')
+            || $request->filled('apoderado_dni');
 
-        if (!empty($request->id_facultad)) {
-            $salonQuery->where('id_facultad', $request->id_facultad);
+        if ($gradeSelectionPartial || ($facultySelected === $gradeSelectionComplete)) {
+            return back()->withInput()->withErrors([
+                'id_grado' => 'Selecciona un salón con facultad o con grado y sección.',
+            ]);
         }
 
-        if (!empty($request->id_grado) && !empty($request->id_seccion)) {
-            $salonQuery->where('id_grado', $request->id_grado)
-                ->where('id_seccion', $request->id_seccion);
+        if ($guardianRequested) {
+            $request->validate([
+                'apoderado_nombre' => 'required|string|max:100',
+                'apoderado_apellido' => 'required|string|max:100',
+                'apoderado_dni' => 'required|numeric|digits:8|unique:apoderados,dni',
+            ]);
+        }
+
+        $salonQuery = Salon::where('id_nivel', $validated['id_nivel']);
+        if ($facultySelected) {
+            $salonQuery->where('id_facultad', $validated['id_facultad'])
+                ->whereNull('id_grado')
+                ->whereNull('id_seccion');
+        } else {
+            $salonQuery->where('id_grado', $validated['id_grado'])
+                ->where('id_seccion', $validated['id_seccion'])
+                ->whereNull('id_facultad');
         }
 
         $salon = $salonQuery->first();
-
         if (!$salon) {
-            return back()
-                ->withInput()
-                ->with('error', 'No existe un salón con esos datos');
+            return back()->withInput()->with('error', 'No existe un salón con esos datos');
         }
 
-        // =========================
-        // CREAR APODERADO (SI EXISTE)
-        // =========================
+        $fileName = null;
+        try {
+            DB::transaction(function () use ($request, $salon, $guardianRequested, &$fileName) {
+                $idApoderado = null;
+                if ($guardianRequested) {
+                    $apoderado = Apoderado::create([
+                        'nombre' => $request->input('apoderado_nombre'),
+                        'apellido' => $request->input('apoderado_apellido'),
+                        'dni' => $request->input('apoderado_dni'),
+                    ]);
+                    $idApoderado = $apoderado->id_apoderado;
+                }
 
-        $idApoderado = null;
+                $alumno = Alumno::create([
+                    'id_salon' => $salon->id_salon,
+                    'id_apoderado' => $idApoderado,
+                    'nombre' => $request->input('nombre'),
+                    'apellido' => $request->input('apellido'),
+                    'dni' => $request->input('dni'),
+                    'fecha_nacimiento' => $request->input('fecha_nacimiento'),
+                    'usuario' => $request->input('usuario'),
+                    'contrasena' => Hash::make($request->input('contrasena')),
+                ]);
 
-        if (
-            $request->filled('apoderado_nombre') &&
-            $request->filled('apoderado_apellido') &&
-            $request->filled('apoderado_dni')
-        ) {
-            $apoderado = Apoderado::create([
-                'nombre'   => $request->apoderado_nombre,
-                'apellido' => $request->apoderado_apellido,
-                'dni'      => $request->apoderado_dni,
-            ]);
+                $codigoQR = 'ALU-' . $alumno->id_alumno;
+                $fileName = 'qr/alumnos/' . $codigoQR . '.svg';
+                $qr = QrCode::size(300)->errorCorrection('H')->generate($codigoQR);
+                if (!Storage::disk('public')->put($fileName, $qr)) {
+                    throw new \RuntimeException('No se pudo guardar el código QR del alumno.');
+                }
 
-            $idApoderado = $apoderado->id_apoderado;
+                $alumno->qr = $fileName;
+                $alumno->save();
+            });
+        } catch (\Throwable $exception) {
+            if ($fileName !== null) {
+                Storage::disk('public')->delete($fileName);
+            }
+            throw $exception;
         }
-
-        // =========================
-        // CREAR ALUMNO
-        // =========================
-        $alumno = Alumno::create([
-            'id_salon'         => $salon->id_salon,
-            'id_apoderado'     => $idApoderado, // 🔥 AQUÍ SE GUARDA
-
-            'nombre'           => $request->nombre,
-            'apellido'         => $request->apellido,
-            'dni'              => $request->dni,
-            'fecha_nacimiento' => $request->fecha_nacimiento,
-            'usuario'          => $request->usuario,
-            'contrasena'       => Hash::make($request->contrasena),
-        ]);
-
-        // =========================
-        // QR
-        // =========================
-        $codigoQR = 'ALU-' . $alumno->id_alumno;
-
-        $qr = QrCode::size(300)
-            ->errorCorrection('H')
-            ->generate($codigoQR);
-
-        $fileName = 'qr/alumnos/' . $codigoQR . '.svg';
-
-        Storage::disk('public')->put($fileName, $qr);
-
-        $alumno->qr = $fileName;
-        $alumno->save();
 
         return redirect()
             ->route('admin.alumnos.index')

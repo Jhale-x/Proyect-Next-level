@@ -180,6 +180,7 @@
                 const alumnos = data.alumnos || [];
                 const actividades = data.actividades || [];
                 const notas = data.notas || [];
+                const promedios = data.promedios || {};
 
                 const notaMap = {};
                 notas.forEach((n) => {
@@ -189,7 +190,7 @@
                 let head = '<th>Alumno</th>';
                 actividades.forEach((a) => {
                     head +=
-                        `<th>${a.titulo}<br><small class="text-muted">${a.porcentaje ?? 0}%</small></th>`;
+                        `<th>${a.titulo}<br><small class="text-muted">${a.porcentaje === null || a.porcentaje === undefined ? 'Inválido' : `${a.porcentaje}%`}</small></th>`;
                 });
                 head += '<th>Promedio</th>';
                 el.head.innerHTML = head;
@@ -201,29 +202,20 @@
                 }
 
                 el.body.innerHTML = alumnos.map((alumno) => {
-                    let total = 0;
-                    let pesoTotal = 0;
-
                     const celdasNotas = actividades.map((a) => {
                         const key = `${alumno.id_alumno}-${a.id_curso_actividad}`;
                         const nota = notaMap[key];
-                        const peso = Number(a.porcentaje ?? 0);
-
-                        if (nota !== null && nota !== undefined && nota !== '') {
-                            total += Number(nota) * (peso / 100);
-                            pesoTotal += peso;
-                        }
-
                         return `<td>${nota ?? '-'}</td>`;
                     }).join('');
-
-                    const promedio = pesoTotal > 0 ? total.toFixed(2) : '-';
+                    const result = promedios[alumno.id_alumno] || {};
+                    const promedio = result.promedio ?? '—';
+                    const estado = result.estado_promedio || '';
 
                     return `
                     <tr>
                         <td>${alumno.apellido} ${alumno.nombre}</td>
                         ${celdasNotas}
-                        <td class="fw-bold">${promedio}</td>
+                        <td class="fw-bold" title="${estado}">${promedio}<small class="d-block text-muted">${estado}</small></td>
                     </tr>
                 `;
                 }).join('');

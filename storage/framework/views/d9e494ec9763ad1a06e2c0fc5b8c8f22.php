@@ -137,7 +137,10 @@
         <script>
             let alumnosData = [];
             let notasGlobal = [];
+            let promediosGlobal = {};
+            let actividadesPermitidas = {};
             let modalidadActual = 'colegio';
+            const etaBase = <?php echo json_encode(request()->is('admin/*') ? '/admin/eti' : (request()->is('docente/*') ? '/docente/eti' : '/auxiliar/eta'), 15, 512) ?>;
 
             /* FIX: variables seguras */
             const nivel = document.getElementById('nivel');
@@ -161,7 +164,7 @@
             function cargarGrados() {
                 const nivelId = nivel.value;
 
-                fetch(`/auxiliar/eta/grados/${nivelId}`)
+                fetch(`${etaBase}/grados/${nivelId}`)
                     .then(r => r.json())
                     .then(data => {
                         grado.innerHTML = '<option value="">Todos</option>';
@@ -191,10 +194,11 @@
                 tbody.innerHTML = `<tr><td colspan="${colspan}" class="text-center">Cargando...</td></tr>`;
                 document.getElementById('tablaContainer').style.display = 'block';
 
-                const res = await fetch('/auxiliar/eta/alumnos', {
+                const res = await fetch(`${etaBase}/alumnos`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': '<?php echo e(csrf_token()); ?>'
                     },
                     body: JSON.stringify(filtros)
@@ -213,9 +217,11 @@
             }
 
             async function cargarNotas() {
-                const res = await fetch('/auxiliar/eta/notas');
+                const res = await fetch(`${etaBase}/notas`);
                 const data = await res.json();
                 notasGlobal = data.notas;
+                promediosGlobal = data.promedios || {};
+                actividadesPermitidas = data.actividadesPermitidas || {};
             }
 
             function renderizarTabla(alumnos) {
@@ -243,6 +249,13 @@
 
                         const cell = row.insertCell();
 
+                        const permitidas = actividadesPermitidas[alumno.id] || [];
+                        if (!permitidas.includes(Number(act.id_curso_actividad))) {
+                            cell.textContent = '—';
+                            cell.classList.add('text-center', 'text-muted');
+                            return;
+                        }
+
                         const esPromedio = act.actividad.toLowerCase() === 'promedio';
 
                         // ======================
@@ -251,9 +264,11 @@
                         if (esPromedio) {
 
                             const span = document.createElement('span');
-                            span.id = `prom-${alumno.id}`;
+                            span.id = `prom-${alumno.id}-${act.id_curso}`;
                             span.className = 'fw-bold';
-                            span.textContent = '--';
+                            span.dataset.averageStudent = alumno.id;
+                            span.dataset.averageCourse = act.id_curso;
+                            span.textContent = promediosGlobal[`${alumno.id}-${act.id_curso}`]?.promedio ?? '—';
 
                             cell.classList.add('text-center');
                             cell.appendChild(span);
@@ -287,7 +302,10 @@
                         // ======================
                         // EVENTO PROMEDIO
                         // ======================
-                        input.addEventListener('input', () => calcularPromedio(alumno.id));
+                        input.addEventListener('input', () => {
+                            const span = document.getElementById(`prom-${alumno.id}-${act.id_curso}`);
+                            if (span) span.textContent = 'Pendiente de guardar';
+                        });
 
                         cell.appendChild(input);
                     });
@@ -305,119 +323,69 @@
                 });
             }
 
-            function calcularPromedio(id) {
-
-                const row = document.querySelector(`tr[data-id="${id}"]`);
-                if (!row) return;
-
-                const inputs = row.querySelectorAll('input[type="number"]');
-
-                let suma = 0;
-                let count = 0;
-
-                inputs.forEach(i => {
-                    const v = Number(i.value);
-                    if (!isNaN(v) && i.value !== '') {
-                        suma += v;
-                        count++;
-                    }
+            function renderizarPromedios() {
+                document.querySelectorAll('[data-average-student]').forEach(span => {
+                    const result = promediosGlobal[`${span.dataset.averageStudent}-${span.dataset.averageCourse}`] || {};
+                    span.textContent = result.promedio === null || result.promedio === undefined
+                        ? `— (${result.estado_promedio || 'SIN_CALIFICACIONES'})`
+                        : `${result.promedio} (${result.estado_promedio})`;
                 });
-
-                const promedio = count ? (suma / count).toFixed(2) : '--';
-
-                const span = document.getElementById(`prom-${id}`);
-                if (span) span.textContent = promedio;
             }
 
-            function calcularTodosPromedios() {
-                alumnosData.forEach(a => calcularPromedio(a.id));
-                alert('Promedios listos');
+            async function calcularTodosPromedios() {
+                const response = await fetch(`${etaBase}/promedios`);
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || 'No se pudieron cargar los promedios.');
+                promediosGlobal = data.promedios || {};
+                renderizarPromedios();
+            }
+
+            async function guardarLote(notas) {
+                const response = await fetch(`${etaBase}/guardar-multiples-promedios`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': '<?php echo e(csrf_token()); ?>'
+                    },
+                    body: JSON.stringify({ notas })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.success) {
+                    const details = Object.values(data.errors || {}).flat().join(' ');
+                    throw new Error(details || data.message || 'No se pudieron guardar las notas.');
+                }
+                promediosGlobal = data.promedios || promediosGlobal;
+                renderizarPromedios();
+                return data;
             }
 
             async function guardarIndividual(id) {
-
-                const inputs = document.querySelectorAll(`[data-alumno-id="${id}"]`);
-
-                let suma = 0;
-                let count = 0;
-
-                const requests = [];
-
-                for (const i of inputs) {
-
-                    if (!i.value) continue;
-
-                    const valor = Number(i.value);
-
-                    if (!isNaN(valor)) {
-                        suma += valor;
-                        count++;
-
-                        requests.push(
-                            fetch('/auxiliar/eta/guardar-promedio', {
-                                method: 'POST',
-                                headers: {
-                                    'Content-Type': 'application/json',
-                                    'X-CSRF-TOKEN': '<?php echo e(csrf_token()); ?>'
-                                },
-                                body: JSON.stringify({
-                                    alumno_id: id,
-                                    curso_actividad_id: i.dataset.cursoActividadId,
-                                    nota: valor
-                                })
-                            })
-                        );
-                    }
-                }
-                await Promise.all(requests);
-
+                const inputs = document.querySelectorAll(`input[data-alumno-id="${id}"][data-curso-actividad-id]`);
+                const notas = Array.from(inputs).map(input => ({
+                    alumno_id: input.dataset.alumnoId,
+                    curso_actividad_id: input.dataset.cursoActividadId,
+                    nota: input.value === '' ? null : input.value
+                }));
+                await guardarLote(notas);
                 alert('Guardado');
             }
 
             async function guardarTodasNotas() {
-
-                const inputs = document.querySelectorAll('input[type="number"]');
-
-                const requests = [];
-
-                for (const i of inputs) {
-
-                    if (!i.value) continue;
-
-                    const valor = Number(i.value);
-
-                    if (isNaN(valor)) continue;
-
-                    // ❌ IGNORAR PROMEDIO SI EXISTE COMO INPUT
-                    if (!i.dataset.cursoActividadId) continue;
-
-                    requests.push(
-                        fetch('/auxiliar/eta/guardar-promedio', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': '<?php echo e(csrf_token()); ?>'
-                            },
-                            body: JSON.stringify({
-                                alumno_id: i.dataset.alumnoId,
-                                curso_actividad_id: i.dataset.cursoActividadId, // ✔ CORRECTO
-                                nota: valor
-                            })
-                        })
-                    );
-                }
-
-                await Promise.all(requests);
-
+                const inputs = document.querySelectorAll('input[data-alumno-id][data-curso-actividad-id]');
+                const notas = Array.from(inputs).map(input => ({
+                    alumno_id: input.dataset.alumnoId,
+                    curso_actividad_id: input.dataset.cursoActividadId,
+                    nota: input.value === '' ? null : input.value
+                }));
+                await guardarLote(notas);
                 alert('Guardado correctamente');
             }
-
             function limpiarTodo() {
                 location.reload();
             }
 
             function exportarPromedios() {
-                window.location.href = '/auxiliar/eta/exportar';
+                window.location.href = `${etaBase}/exportar`;
             }
         </script>
 

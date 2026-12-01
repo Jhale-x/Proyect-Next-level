@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use App\Support\VisualMigrationPayload;
 
 class CalendarController extends Controller
 {
@@ -36,7 +37,13 @@ class CalendarController extends Controller
                 ->orderBy('ca.fecha_entrega')
                 ->get();
 
-            return view('Apoderado.calendar', compact('actividades'));
+            if (request()->boolean('legacy')) {
+                return view('Apoderado.calendar', compact('actividades'));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->calendarPageData('apoderado', $actividades),
+            ]);
         }
         // =========================
         // 👨‍🎓 ALUMNO
@@ -59,7 +66,13 @@ class CalendarController extends Controller
                 ->orderBy('ca.fecha_entrega')
                 ->get();
 
-            return view('Alumno.calendar', compact('actividades'));
+            if (request()->boolean('legacy')) {
+                return view('Alumno.calendar', compact('actividades'));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->calendarPageData('alumno', $actividades),
+            ]);
         }
 
         // =========================
@@ -100,10 +113,16 @@ class CalendarController extends Controller
                 return $act->fecha . '__' . $hora;
             });
 
-            return view('Docentes.calendar', compact(
-                'actividades',
-                'actividadesPorFechaHora'
-            ));
+            if (request()->boolean('legacy')) {
+                return view('Docentes.calendar', compact(
+                    'actividades',
+                    'actividadesPorFechaHora'
+                ));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->calendarPageData('docente', $actividades),
+            ]);
         }
 
 
@@ -135,10 +154,16 @@ class CalendarController extends Controller
                 return $act->fecha . '__' . $hora;
             });
 
-            return view('Admin.calendar', compact(
-                'actividades',
-                'actividadesPorFechaHora'
-            ));
+            if (request()->boolean('legacy')) {
+                return view('Admin.calendar', compact(
+                    'actividades',
+                    'actividadesPorFechaHora'
+                ));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->calendarPageData('admin', $actividades),
+            ]);
         }
 
         abort(403);
@@ -162,5 +187,25 @@ class CalendarController extends Controller
             ->get();
 
         return view('Docentes.calendar', compact('actividades'));
+    }
+
+    private function calendarPageData(string $role, $actividades): array
+    {
+        $data = VisualMigrationPayload::build($role, 'calendar');
+        $selectedDate = request('fecha')
+            ? \Carbon\Carbon::parse(request('fecha'))->toDateString()
+            : now()->toDateString();
+        $data['calendarUrl'] = url()->current();
+        $data['selectedDate'] = $selectedDate;
+        $data['todayDate'] = now()->toDateString();
+        $data['newActivityUrl'] = $role === 'admin' ? route('admin.activity') : null;
+        $data['activities'] = $actividades->map(fn ($activity) => [
+            'date' => (string) $activity->fecha,
+            'time' => $activity->hora_entrega,
+            'title' => $activity->titulo,
+            'course' => $activity->curso,
+        ])->values();
+
+        return $data;
     }
 }

@@ -6,32 +6,42 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use App\Services\EtaGradebookService;
+use App\Services\CourseGradeCalculator;
 
 class EtisController extends Controller
 {
     /* =========================
         VISTA PRINCIPAL
     ==========================*/
-    public function index()
+    public function index(CourseGradeCalculator $calculator)
     {
         $user = Auth::user();
 
-        if ($user && $user->rol === 'administrador') {
+        $role = mb_strtolower(trim((string) ($user->rol ?? '')));
+        if ($user && in_array($role, ['administrador', 'docente'], true)) {
 
             $niveles = DB::table('niveles')->get();
             $grados = DB::table('grados')->get();
             $secciones = DB::table('secciones')->get();
             $facultades = DB::table('facultades')->get();
 
-            $actividades = DB::table('curso_actividades as ca')
+            $activityQuery = DB::table('curso_actividades as ca')
                 ->join('cursos as c', 'ca.id_curso', '=', 'c.id_curso')
                 ->join('actividades as a', 'ca.id_actividad', '=', 'a.id_actividad')
-                ->where('c.materia', 'ETA')
+                ->whereRaw('LOWER(TRIM(c.materia)) = ?', ['eta']);
+            if ($role === 'docente') {
+                $courseIds = DB::table('docente_salon')->where('id_usuario', $user->id_usuario)->pluck('id_curso');
+                $activityQuery->whereIn('ca.id_curso', $courseIds);
+            }
+            $actividades = $activityQuery
                 ->select(
                     'ca.id_curso_actividad',
+                    'ca.id_curso',
                     'a.id_actividad',
                     'a.actividad',
-                    'ca.porcentaje'
+                    'ca.porcentaje',
+                    'a.porcentaje as porcentaje_base'
                 )
                 ->orderByRaw("
                     CASE 
@@ -41,7 +51,12 @@ class EtisController extends Controller
                 ")
                 ->get();
 
-            return view('Admin.eti', compact(
+            $actividades->each(function ($activity) use ($calculator) {
+                $activity->porcentaje = $calculator->effectivePercentage($activity);
+            });
+
+            $view = $role === 'administrador' ? 'Admin.eti' : 'Docentes.eti';
+            return view($view, compact(
                 'niveles',
                 'grados',
                 'secciones',
@@ -57,9 +72,9 @@ class EtisController extends Controller
         return redirect('/auth/intranet');
     }
 
-    public function etiIndex()
+    public function etiIndex(CourseGradeCalculator $calculator)
     {
-        return $this->index();
+        return $this->index($calculator);
     }
 
     /* =========================
@@ -87,6 +102,19 @@ class EtisController extends Controller
                     'a.apellido',
                     'a.dni'
                 );
+
+            $user = Auth::user();
+            $query->whereExists(function ($scope) use ($user) {
+                $scope->selectRaw('1')->from('curso_salon as cs')->join('cursos as c', 'c.id_curso', '=', 'cs.id_curso')
+                    ->whereColumn('cs.id_salon', 's.id_salon')->whereRaw('LOWER(TRIM(c.materia)) = ?', ['eta']);
+                if (!$user || mb_strtolower(trim((string) $user->rol)) !== 'administrador') {
+                    $scope->whereExists(function ($assigned) use ($user) {
+                        $assigned->selectRaw('1')->from('docente_salon as ds')
+                            ->whereColumn('ds.id_salon', 'cs.id_salon')->whereColumn('ds.id_curso', 'cs.id_curso')
+                            ->where('ds.id_usuario', $user?->id_usuario);
+                    });
+                }
+            });
 
             if ($request->colegio) {
 
@@ -125,59 +153,49 @@ class EtisController extends Controller
         }
     }
 
-    public function getNotas(Request $request)
+    public function getNotas(Request $request, EtaGradebookService $gradebook)
     {
-        $notas = DB::table('notas as n')
-            ->join('curso_actividades as ca', 'n.id_curso_actividad', '=', 'ca.id_curso_actividad')
-            ->select(
-                'n.id_alumno',
-                'n.id_curso_actividad',
-                'n.nota'
-            )
-            ->get();
+        $data = $gradebook->notes();
 
         return response()->json([
             'success' => true,
-            'notas' => $notas
+            ...$data,
         ]);
     }
 
     /* =========================
         GUARDAR NOTAS
     ==========================*/
-    public function guardarPromedio(Request $request)
+    public function guardarPromedio(Request $request, EtaGradebookService $gradebook)
     {
-        DB::table('notas')->updateOrInsert(
-            [
-                'id_alumno' => $request->alumno_id,
-                'id_curso_actividad' => $request->curso_actividad_id
-            ],
-            [
-                'nota' => $request->nota,
-                'updated_at' => now(),
-                'created_at' => now()
-            ]
-        );
+        $validated = $request->validate([
+            'alumno_id' => 'required|integer|exists:alumnos,id_alumno',
+            'curso_actividad_id' => 'required|integer|exists:curso_actividades,id_curso_actividad',
+            'nota' => 'nullable|numeric|decimal:0,2|min:0|max:20',
+        ]);
+        $averages = $gradebook->save((int) $validated['alumno_id'], (int) $validated['curso_actividad_id'], $validated['nota'] ?? null);
 
         return response()->json([
             'success' => true,
-            'message' => 'Nota guardada correctamente'
+            'message' => 'Nota guardada correctamente',
+            'promedios' => $averages,
         ]);
     }
 
     /* =========================
         PROMEDIO DESDE BD (REAL)
     ==========================*/
-    public function getPromedios(Request $request)
+    public function getPromedios(Request $request, EtaGradebookService $gradebook)
     {
-        $promedios = DB::table('notas')
-            ->select('id_alumno', DB::raw('AVG(nota) as promedio'))
-            ->groupBy('id_alumno')
-            ->get();
+        $studentIds = DB::table('alumnos as al')
+            ->join('curso_salon as cs', 'cs.id_salon', '=', 'al.id_salon')
+            ->join('cursos as c', 'c.id_curso', '=', 'cs.id_curso')
+            ->whereRaw('LOWER(TRIM(c.materia)) = ?', ['eta'])
+            ->distinct()->pluck('al.id_alumno')->all();
 
         return response()->json([
             'success' => true,
-            'promedios' => $promedios
+            'promedios' => $gradebook->averages($studentIds),
         ]);
     }
 
@@ -185,42 +203,38 @@ class EtisController extends Controller
         GUARDAR TODAS LAS NOTAS (FRONT)
         (YA NO GUARDA PROMEDIO)
     ==========================*/
-    public function guardarMultiplesPromedios(Request $request)
+    public function guardarMultiplesPromedios(Request $request, EtaGradebookService $gradebook)
     {
-        $alumnos = $request->input('alumnos', []);
-
-        if (!is_array($alumnos) || empty($alumnos)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Datos inválidos'
-            ], 400);
-        }
-
-        // SOLO LOG (porque promedio no se guarda)
-        foreach ($alumnos as $alumno) {
-
-            $promedio = DB::table('notas')
-                ->where('id_alumno', $alumno['id'])
-                ->avg('nota');
-
-            Log::info("Promedio alumno {$alumno['id']} = {$promedio}");
-        }
+        $validated = $request->validate(['notas' => 'required|array|min:1']);
+        $promedios = $gradebook->saveMany($validated['notas']);
 
         return response()->json([
             'success' => true,
-            'message' => 'Notas guardadas correctamente. Promedio es automático.'
+            'promedios' => $promedios,
+            'message' => 'Las notas se guardaron correctamente.',
         ]);
     }
-
-    /* =========================
-        EXPORTAR
-    ==========================*/
-    public function exportarPromedios()
+    public function exportarPromedios(EtaGradebookService $gradebook)
     {
-        $csv = "Alumno,Promedio\nEjemplo,15";
+        $studentIds = DB::table('alumnos as al')->join('curso_salon as cs', 'cs.id_salon', '=', 'al.id_salon')
+            ->join('cursos as c', 'c.id_curso', '=', 'cs.id_curso')->whereRaw('LOWER(TRIM(c.materia)) = ?', ['eta'])
+            ->distinct()->pluck('al.id_alumno')->all();
+        $averages = $gradebook->averages($studentIds);
+        $students = DB::table('alumnos')->whereIn('id_alumno', $studentIds)->get()->keyBy('id_alumno');
+        $courses = DB::table('cursos')->whereRaw('LOWER(TRIM(materia)) = ?', ['eta'])->get()->keyBy('id_curso');
+        $stream = fopen('php://temp', 'r+');
+        fputcsv($stream, ['Alumno', 'Curso', 'Promedio', 'Estado']);
+        foreach ($averages as $key => $result) {
+            [$studentId, $courseId] = array_map('intval', explode('-', $key, 2));
+            $student = $students->get($studentId);
+            fputcsv($stream, [trim(($student->apellido ?? '') . ' ' . ($student->nombre ?? '')), $courses->get($courseId)->materia ?? 'ETA', $result['promedio'] ?? '', $result['estado_promedio']]);
+        }
+        rewind($stream);
+        $csv = stream_get_contents($stream);
+        fclose($stream);
 
         return response($csv)
             ->header('Content-Type', 'text/csv')
-            ->header('Content-Disposition', 'attachment; filename=promedios.csv');
+            ->header('Content-Disposition', 'attachment; filename=promedios_eta.csv');
     }
 }

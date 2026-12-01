@@ -10,10 +10,13 @@ use App\Models\Facultad;
 use App\Models\Salon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use App\Models\Alumno;
 use App\Models\Course;
 use App\Models\CursoActividad;
 use App\Models\Nota;
+use App\Services\CourseGradeCalculator;
+use App\Services\GradebookImportService;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -99,44 +102,39 @@ class SalonController extends Controller
     {
         return view('Admin.salones');
     }
-    public function export(int $idSalon, int $idCurso)
+    public function export(int $idSalon, int $idCurso, CourseGradeCalculator $calculator)
     {
-        // build same data as detalleSalon
-        $salon = Salon::with(['nivel', 'grado', 'seccion'])->findOrFail($idSalon);
-        $alumnos = Alumno::where('id_salon', $idSalon)->get();
+        abort_unless(DB::table('curso_salon')->where('id_curso', $idCurso)->where('id_salon', $idSalon)->exists(), 404, 'El curso no está asociado a este salón.');
+        $this->authorizeCourseSalon($idCurso, $idSalon);
+        $salon = Salon::with(['nivel', 'grado', 'seccion', 'facultad'])->findOrFail($idSalon);
+        $alumnos = Alumno::where('id_salon', $idSalon)->orderBy('apellido')->orderBy('nombre')->get();
         $curso = Course::findOrFail($idCurso);
         $actividades = CursoActividad::with('actividad')
             ->where('id_curso', $curso->id_curso)
-            ->get();
+            ->get()
+            ->reject(fn ($activity) => $calculator->isCalculatedMarker($activity))->values();
 
-        // prepare heading row
-        $headings = ['Alumno'];
-        foreach ($actividades as $act) {
-            $headings[] = $act->actividad->actividad;
-        }
-
-        // prepare data rows
+        $allNotes = Nota::whereIn('id_alumno', $alumnos->pluck('id_alumno'))
+            ->whereIn('id_curso_actividad', $actividades->pluck('id_curso_actividad'))->get();
         $rows = [];
         foreach ($alumnos as $al) {
-            $fila = [
-                'alumno' => $al->apellido . ' ' . $al->nombre
-            ];
+            $studentNotes = $allNotes->where('id_alumno', $al->id_alumno);
+            $byActivity = $studentNotes->keyBy('id_curso_actividad');
+            $fila = ['id_alumno' => $al->id_alumno, 'alumno' => $al->apellido . ' ' . $al->nombre, 'notas' => []];
             foreach ($actividades as $act) {
-                $nota = Nota::where('id_alumno', $al->id_alumno)
-                    ->where('id_curso_actividad', $act->id_curso_actividad)
-                    ->first();
-                $fila[] = $nota ? $nota->nota : '';
+                $fila['notas'][] = $byActivity->get($act->id_curso_actividad)?->nota ?? '';
             }
+            $fila['promedio'] = $calculator->calculate($actividades, $studentNotes);
             $rows[] = $fila;
         }
 
-        // build filename with Curso + Nivel + Grado + Sección
+        $nivel = $salon->nivel?->nivel ?? 'Salon';
+        $ubicacion = $salon->facultad?->facultad ?? trim(($salon->grado?->grado ?? '') . ' ' . ($salon->seccion?->seccion ?? ''));
         $nombreArchivo = sprintf(
-            '%s %s %s %s',
+            '%s %s %s',
             $curso->materia,
-            $salon->nivel->nivel,
-            $salon->grado->grado,
-            $salon->seccion->seccion
+            $nivel,
+            $ubicacion
         );
         $nombreArchivo = preg_replace('/[^A-Za-z0-9 _-]/', '', $nombreArchivo);
         $nombreArchivo = preg_replace('/\s+/', ' ', $nombreArchivo);
@@ -150,167 +148,31 @@ class SalonController extends Controller
         );
     }
 
-    public function import(Request $request, int $idSalon)
+    public function import(Request $request, int $idSalon, GradebookImportService $importer)
     {
-        $request->validate([
+        $validated = $request->validate([
             'excel' => 'required|file|mimes:xlsx,xls',
             'id_curso' => 'required|integer|exists:cursos,id_curso',
         ]);
-
-        $idCurso = (int) $request->input('id_curso');
-
-        $array = Excel::toArray([], $request->file('excel'));
-        $sheet = $array[0] ?? [];
-        if (empty($sheet)) {
-            return back()->with('error', 'El archivo no contiene datos');
+        $this->authorizeCourseSalon((int) $validated['id_curso'], $idSalon);
+        $result = $importer->import($validated['excel'], (int) $validated['id_curso'], $idSalon);
+        if ($result['errors'] !== []) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'La importación se canceló. Corrige los errores del libro y vuelve a intentarlo.',
+                    'errors' => $result['errors'],
+                ], 422);
+            }
+            return back()->with('error', 'La importación se canceló. Corrige los errores del libro y vuelve a intentarlo.')
+                ->with('import_errors', $result['errors']);
         }
 
-        $normalizar = function ($texto) {
-            $texto = trim((string) $texto);
-            $texto = mb_strtolower($texto);
-            $texto = strtr($texto, [
-                'á' => 'a',
-                'é' => 'e',
-                'í' => 'i',
-                'ó' => 'o',
-                'ú' => 'u',
-                'ü' => 'u',
-                'ñ' => 'n',
-            ]);
-            return preg_replace('/\s+/', ' ', $texto);
-        };
-
-        $headerRowIndex = null;
-        $nameColumnIndex = null;
-
-        foreach ($sheet as $idx => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-
-            foreach ($row as $colIdx => $cell) {
-                $valor = $normalizar($cell);
-                if ($valor === 'apellidos y nombres' || $valor === 'alumno' || $valor === 'apellido y nombre') {
-                    $headerRowIndex = $idx;
-                    $nameColumnIndex = $colIdx;
-                    break 2;
-                }
-            }
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['ok' => true, 'message' => "Importación completada: {$result['written']} celdas procesadas."]);
         }
 
-        if ($headerRowIndex === null || $nameColumnIndex === null) {
-            return back()->with('error', 'No se detecto la fila de encabezados en el Excel. Usa el archivo exportado por el sistema.');
-        }
-
-        $headings = array_map(function ($value) {
-            return trim((string) $value);
-        }, $sheet[$headerRowIndex]);
-
-        $filasDatos = array_slice($sheet, $headerRowIndex + 1);
-
-        $actividadesCurso = CursoActividad::with('actividad')
-            ->where('id_curso', $idCurso)
-            ->get();
-
-        $actividadesPorNombre = [];
-        foreach ($actividadesCurso as $ca) {
-            $nombreActividad = trim((string) optional($ca->actividad)->actividad);
-            if ($nombreActividad === '') {
-                continue;
-            }
-            $actividadesPorNombre[$normalizar($nombreActividad)] = $ca;
-        }
-
-        if (empty($actividadesPorNombre)) {
-            return back()->with('error', 'El curso no tiene actividades asignadas para importar notas.');
-        }
-
-        $columnasActividad = [];
-        foreach ($headings as $colIdx => $heading) {
-            if ($colIdx <= $nameColumnIndex) {
-                continue;
-            }
-
-            $headingNormalizado = $normalizar($heading);
-            if ($headingNormalizado === '' || $headingNormalizado === 'promedio' || $headingNormalizado === 'merito') {
-                continue;
-            }
-
-            if (isset($actividadesPorNombre[$headingNormalizado])) {
-                $columnasActividad[$colIdx] = $actividadesPorNombre[$headingNormalizado];
-            }
-        }
-
-        if (empty($columnasActividad)) {
-            return back()->with('error', 'No se encontraron columnas de actividades validas en el Excel para este curso.');
-        }
-
-        $alumnosNoEncontrados = [];
-        $notasRegistradas = 0;
-
-        foreach ($filasDatos as $row) {
-            $nombreCompleto = trim((string) ($row[$nameColumnIndex] ?? ''));
-            if ($nombreCompleto === '') {
-                continue;
-            }
-
-            // Evita procesar filas de totales o cabeceras repetidas.
-            $nombreNormalizado = $normalizar($nombreCompleto);
-            if ($nombreNormalizado === 'apellidos y nombres' || $nombreNormalizado === 'alumno') {
-                continue;
-            }
-
-            // The export format uses "apellido nombre" in the first column.
-            // We only map to existing students in the same salón to avoid invalid inserts.
-            $alumno = Alumno::where('id_salon', $idSalon)
-                ->where(function ($q) use ($nombreCompleto) {
-                    $q->whereRaw("LOWER(CONCAT(apellido, ' ', nombre)) = ?", [mb_strtolower($nombreCompleto)])
-                        ->orWhereRaw("LOWER(CONCAT(nombre, ' ', apellido)) = ?", [mb_strtolower($nombreCompleto)]);
-                })
-                ->first();
-
-            if (!$alumno) {
-                $alumnosNoEncontrados[] = $nombreCompleto;
-                continue;
-            }
-
-            foreach ($columnasActividad as $colIdx => $actividad) {
-                $valor = $row[$colIdx] ?? null;
-                if ($valor === null || $valor === '') {
-                    continue;
-                }
-
-                $notaNormalizada = trim((string) $valor);
-                $notaNormalizada = str_replace(',', '.', $notaNormalizada);
-                if (!is_numeric($notaNormalizada)) {
-                    continue;
-                }
-
-                Nota::updateOrCreate(
-                    [
-                        'id_alumno' => $alumno->id_alumno,
-                        'id_curso_actividad' => $actividad->id_curso_actividad,
-                    ],
-                    ['nota' => $notaNormalizada]
-                );
-
-                $notasRegistradas++;
-            }
-        }
-
-        if ($notasRegistradas === 0) {
-            return back()->with('warning', 'No se registraron notas. Verifica que el Excel corresponda al curso y que los nombres de alumnos coincidan.');
-        }
-
-        if (!empty($alumnosNoEncontrados)) {
-            $alumnosNoEncontrados = array_values(array_unique($alumnosNoEncontrados));
-
-            return back()
-                ->with('success', 'Datos importados correctamente')
-                ->with('warning', 'No se encontraron alumnos para: ' . implode(', ', $alumnosNoEncontrados));
-        }
-
-        return back()->with('success', 'Datos importados correctamente');
+        return back()->with('success', "Importación completada: {$result['written']} celdas procesadas.");
     }
 
     public function porNivel()
@@ -343,5 +205,20 @@ class SalonController extends Controller
             'primaria' => $primaria,
             'secundaria' => $secundaria
         ]);
+    }
+
+    private function authorizeCourseSalon(int $courseId, int $salonId): void
+    {
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+        $role = mb_strtolower(trim((string) $user->rol));
+        if ($role === 'administrador') {
+            return;
+        }
+        abort_unless(in_array($role, ['docente', 'auxiliar'], true)
+            && DB::table('docente_salon')->where('id_usuario', $user->id_usuario)
+                ->where('id_curso', $courseId)->where('id_salon', $salonId)->exists(), 403);
     }
 }

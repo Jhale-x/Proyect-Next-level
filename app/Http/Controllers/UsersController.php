@@ -9,6 +9,7 @@ use App\Models\Grado;
 use App\Models\Seccion;
 use App\Models\Facultad;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class UsersController extends Controller
@@ -22,6 +23,55 @@ class UsersController extends Controller
         $secciones = Seccion::all();
         $facultades = Facultad::all();
         $personales = User::all();
+
+        if (!request()->boolean('legacy')) {
+            $registrationData = [
+                'assets' => [
+                    'logo' => asset('images/next-level-logo.png'),
+                    'campus' => asset('images/next-level-campus.png'),
+                ],
+                'user' => [
+                    'name' => trim((Auth::user()->nombre ?? '') . ' ' . (Auth::user()->apellido ?? '')),
+                    'role' => Auth::user()->rol ?? 'Administrador',
+                ],
+                'navigation' => [
+                    ['label' => 'Inicio', 'url' => route('admin.dashboard'), 'icon' => 'house'],
+                    ['label' => 'Página institucional', 'url' => route('admin.pagina_institucional'), 'icon' => 'house'],
+                    ['label' => 'Estudiantes', 'url' => route('admin.alumnos.index'), 'icon' => 'people'],
+                    ['label' => 'Cursos', 'url' => route('admin.courses'), 'icon' => 'book'],
+                    ['label' => 'Docentes', 'url' => route('admin.users.listado'), 'icon' => 'person'],
+                    ['label' => 'Usuarios', 'url' => route('admin.users.index'), 'icon' => 'people'],
+                    ['label' => 'Actividades', 'url' => route('admin.activity'), 'icon' => 'calendar'],
+                    ['label' => 'Calificaciones', 'url' => route('admin.qualifications'), 'icon' => 'chart'],
+                    ['label' => 'ETA', 'url' => route('admin.eti'), 'icon' => 'chart'],
+                    ['label' => 'Comunicaciones', 'url' => route('admin.messages'), 'icon' => 'mail'],
+                    ['label' => 'Calendario', 'url' => route('admin.calendar'), 'icon' => 'calendar'],
+                    ['label' => 'Herramientas', 'url' => route('admin.tools'), 'icon' => 'settings'],
+                ],
+                'links' => [
+                    'announcements' => route('admin.pagina_institucional'),
+                    'calendar' => route('admin.calendar'),
+                    'students' => route('admin.alumnos.index'),
+                    'courses' => route('admin.courses'),
+                    'logout' => route('logout'),
+                ],
+                'form' => [
+                    'levels' => $niveles->map(fn ($item) => ['id' => $item->id_nivel, 'name' => $item->nivel])->values(),
+                    'sections' => $secciones->map(fn ($item) => ['id' => $item->id_seccion, 'name' => $item->seccion])->values(),
+                    'faculties' => $facultades->map(fn ($item) => ['id' => $item->id_facultad, 'name' => $item->facultad])->values(),
+                    'courses' => $cursos->map(fn ($item) => ['id' => $item->id_curso, 'name' => $item->materia])->values(),
+                    'grades' => $grados->map(fn ($item) => ['id' => $item->id_grado, 'name' => $item->grado, 'levelId' => $item->id_nivel])->values(),
+                    'old' => session()->getOldInput(),
+                    'errors' => session('errors')?->all() ?? [],
+                    'success' => session('success'),
+                    'studentStoreUrl' => route('admin.alumnos.store'),
+                    'staffStoreUrl' => route('admin.users.store'),
+                    'gradesUrl' => url('/admin/grados'),
+                ],
+            ];
+
+            return view('Admin.users-react', compact('registrationData'));
+        }
 
         return view('Admin.users', compact(
             'cursos',
@@ -53,6 +103,19 @@ class UsersController extends Controller
 
         $users = $query->get();
 
+        if (!$request->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-staff-list');
+            $pageData['staff'] = $users->map(fn ($staff) => [
+                'id' => $staff->id_usuario, 'dni' => $staff->dni,
+                'name' => trim($staff->nombre . ' ' . $staff->apellido), 'role' => ucfirst($staff->rol),
+                'course' => $staff->cursoRelacion?->materia ?? '-', 'username' => $staff->usuario,
+            ])->values();
+            $pageData['filters'] = ['search' => $request->query('search', ''), 'role' => $request->query('rol', '')];
+            $pageData['links']['staff'] = route('admin.users.listado');
+            $pageData['links']['staffShowBase'] = url('/admin/users/detalle');
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
+
         return view('Admin.ListadoPersonal', compact('users'));
     }
 
@@ -60,6 +123,19 @@ class UsersController extends Controller
     public function show(int $id_usuario)
     {
         $user = User::with('cursoRelacion')->findOrFail($id_usuario);
+
+        if (!request()->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-staff-detail');
+            $pageData['staffMember'] = [
+                'id' => $user->id_usuario, 'dni' => $user->dni,
+                'name' => trim($user->nombre . ' ' . $user->apellido), 'username' => $user->usuario,
+                'role' => ucfirst($user->rol), 'course' => $user->cursoRelacion?->materia ?? 'N/A',
+                'birthDate' => (string) $user->fecha_nacimiento,
+            ];
+            $pageData['links']['staff'] = route('admin.users.listado');
+            $pageData['links']['staffEdit'] = route('admin.users.edit', $user->id_usuario);
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
 
         return view('Admin.PersonalDetalle', compact('user'));
     }
@@ -69,6 +145,21 @@ class UsersController extends Controller
     {
         $user = User::findOrFail($id_usuario);
         $cursos = Course::all();
+
+        if (!request()->boolean('legacy')) {
+            $pageData = \App\Support\VisualMigrationPayload::build('admin', 'admin-staff-edit');
+            $pageData['staffMember'] = [
+                'id' => $user->id_usuario, 'dni' => $user->dni, 'name' => $user->nombre,
+                'surname' => $user->apellido, 'username' => $user->usuario,
+                'birthDate' => (string) $user->fecha_nacimiento, 'role' => $user->rol, 'courseId' => $user->id_curso,
+            ];
+            $pageData['courses'] = $cursos->map(fn ($course) => ['id' => $course->id_curso, 'name' => $course->materia])->values();
+            $pageData['old'] = session()->getOldInput();
+            $pageData['errors'] = session('errors')?->all() ?? [];
+            $pageData['links']['staffShow'] = route('admin.users.show', $user->id_usuario);
+            $pageData['form'] = ['action' => route('admin.users.update', $user->id_usuario)];
+            return view('react.utility-module', ['moduleData' => $pageData]);
+        }
 
         return view('Admin.PersonalEditar', compact('user', 'cursos'));
     }

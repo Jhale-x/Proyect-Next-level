@@ -6,10 +6,13 @@ use App\Models\Activity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use App\Services\CourseGradeCalculator;
+use App\Services\PercentageDistributionService;
+use App\Support\VisualMigrationPayload;
 
 class ActivityController extends Controller
 {
-    public function index()
+    public function index(CourseGradeCalculator $calculator)
     {
         $qb = DB::table('curso_actividades as ca')
             ->join('actividades as a', 'a.id_actividad', '=', 'ca.id_actividad')
@@ -27,7 +30,8 @@ class ActivityController extends Controller
                 'ca.id_curso',
                 'ca.fecha_entrega',
                 'ca.hora_entrega',
-                DB::raw('COALESCE(ca.porcentaje, a.porcentaje) as porcentaje'),
+                'ca.porcentaje',
+                'a.porcentaje as porcentaje_base',
                 'c.materia',
                 's.id_salon',
                 DB::raw("COALESCE(CONCAT(n.nivel, ' - ', g.grado, ' ', sec.seccion), 'Sin salon asignado') as salon_nombre")
@@ -44,10 +48,19 @@ class ActivityController extends Controller
 
             $qb->whereIn('al.id_alumno', $alumnosIds);
 
-            $activities = $qb->get();
+            $activities = $qb->get()->map(function ($activity) use ($calculator) {
+                $activity->porcentaje = $calculator->effectivePercentage($activity);
+                return $activity;
+            });
             $activitiesBySalon = collect($activities)->groupBy('salon_nombre');
 
-            return view('Apoderado.activity', compact('activities', 'activitiesBySalon'));
+            if (request()->boolean('legacy')) {
+                return view('Apoderado.activity', compact('activities', 'activitiesBySalon'));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->activityPageData('apoderado', $activities),
+            ]);
         }
 
         // ALUMNO
@@ -58,25 +71,43 @@ class ActivityController extends Controller
                 $qb->where('s.id_salon', $alumno->id_salon);
             }
 
-            $activities = $qb->get();
+            $activities = $qb->get()->map(function ($activity) use ($calculator) {
+                $activity->porcentaje = $calculator->effectivePercentage($activity);
+                return $activity;
+            });
             $actividades = $activities;
             $activitiesBySalon = collect($activities)->groupBy('salon_nombre');
 
-            return view('Alumno.activity', compact('activities', 'actividades', 'activitiesBySalon'));
+            if (request()->boolean('legacy')) {
+                return view('Alumno.activity', compact('activities', 'actividades', 'activitiesBySalon'));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->activityPageData('alumno', $activities),
+            ]);
         }
 
         // ADMIN
-        if (Auth::check() && Auth::user()->rol === 'administrador') {
+        if (Auth::check() && mb_strtolower(trim((string) Auth::user()->rol)) === 'administrador') {
 
-            $activities = $qb->get();
+            $activities = $qb->get()->map(function ($activity) use ($calculator) {
+                $activity->porcentaje = $calculator->effectivePercentage($activity);
+                return $activity;
+            });
             $actividades = $activities;
             $activitiesBySalon = collect($activities)->groupBy('salon_nombre');
 
-            return view('Admin.activity', compact('activities', 'actividades', 'activitiesBySalon'));
+            if (request()->boolean('legacy')) {
+                return view('Admin.activity', compact('activities', 'actividades', 'activitiesBySalon'));
+            }
+
+            return view('react.utility-module', [
+                'moduleData' => $this->activityPageData('admin', $activities),
+            ]);
         }
 
         // DOCENTE
-        if (Auth::check() && Auth::user()->rol === 'docente') {
+        if (Auth::check() && in_array(mb_strtolower(trim((string) Auth::user()->rol)), ['docente', 'auxiliar'], true)) {
 
             $docente = Auth::user();
 
@@ -86,111 +117,119 @@ class ActivityController extends Controller
 
             $activities = $qb
                 ->whereIn('ca.id_curso', $cursosDocente)
-                ->get();
+                ->get()->map(function ($activity) use ($calculator) {
+                    $activity->porcentaje = $calculator->effectivePercentage($activity);
+                    return $activity;
+                });
 
             $activitiesBySalon = collect($activities)->groupBy('salon_nombre');
 
-            return view('Docentes.activity', compact('activities', 'activitiesBySalon'));
-        }
+            $role = mb_strtolower(trim((string) $docente->rol));
+            if ($role !== 'auxiliar' && request()->boolean('legacy')) {
+                return view('Docentes.activity', compact('activities', 'activitiesBySalon'));
+            }
 
-        // AUXILIAR
-        if (Auth::check() && Auth::user()->rol === 'auxiliar') {
-
-            $activities = $qb->get();
-            $activitiesBySalon = collect($activities)->groupBy('salon_nombre');
-
-            return view('Auxiliar.activity', compact('activities', 'activitiesBySalon'));
+            return view('react.utility-module', [
+                'moduleData' => $this->activityPageData($role, $activities),
+            ]);
         }
 
         abort(403);
     }
 
-    public function store(Request $request)
+    public function porCurso(CourseGradeCalculator $calculator)
     {
-        // Eliminada la validación de fecha_entrega
-        $request->validate([
+        return $this->index($calculator);
+    }
+
+    private function activityPageData(string $role, $activities): array
+    {
+        $data = VisualMigrationPayload::build($role, 'activity');
+        $data['pageTitle'] = in_array($role, ['docente', 'auxiliar'], true) ? 'Actividad Académica' : 'Actividad Reciente';
+        $data['emptyMessage'] = $role === 'alumno' ? 'Tus actividades aparecerán aquí.' : 'Las actividades aparecerán aquí.';
+        $data['showSalon'] = in_array($role, ['admin', 'docente', 'auxiliar'], true);
+        $data['showViewButton'] = $role === 'admin';
+        $data['activities'] = $activities->map(fn ($activity) => [
+            'title' => $activity->actividad ?? '',
+            'description' => $activity->descripcion,
+            'date' => \Carbon\Carbon::parse($activity->fecha_entrega)->toDateString(),
+            'time' => $activity->hora_entrega,
+            'course' => $activity->materia,
+            'salon' => $activity->salon_nombre ?? 'Sin salón asignado',
+        ])->values();
+
+        return $data;
+    }
+
+    public function store(Request $request, CourseGradeCalculator $calculator, PercentageDistributionService $distribution)
+    {
+        $validated = $request->validate([
             'actividad' => 'required|string|max:255',
-            'id_curso'  => 'required|exists:cursos,id_curso',
-            'porcentaje' => 'nullable|integer|min:1|max:100',
+            'descripcion' => 'nullable|string',
+            'id_curso' => 'required|exists:cursos,id_curso',
+            'porcentaje' => 'nullable|integer|min:0|max:100',
             'fecha_entrega' => 'required|date',
             'hora_entrega' => 'nullable|date_format:H:i',
         ]);
 
-        $activityName = trim((string) $request->actividad);
+        $activityName = trim($validated['actividad']);
+        if (mb_strtolower($activityName) === 'promedio') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['actividad' => 'El marcador promedio es calculado y no se registra como actividad calificable.']);
+        }
+        $this->authorizeCourse((int) $validated['id_curso']);
 
         $alreadyExistsInCourse = DB::table('curso_actividades as ca')
             ->join('actividades as a', 'a.id_actividad', '=', 'ca.id_actividad')
-            ->where('ca.id_curso', $request->id_curso)
-            ->whereRaw('LOWER(a.actividad) = ?', [mb_strtolower($activityName)])
+            ->where('ca.id_curso', $validated['id_curso'])
+            ->whereRaw('LOWER(TRIM(a.actividad)) = ?', [mb_strtolower($activityName)])
             ->exists();
-
         if ($alreadyExistsInCourse) {
-            return back()
-                ->withInput()
-                ->withErrors(['actividad' => 'Esta actividad ya está registrada en este curso.']);
+            return back()->withInput()->withErrors(['actividad' => 'Esta actividad ya está registrada en este curso.']);
         }
 
-        $actividades = DB::table('curso_actividades')
-            ->where('id_curso', $request->id_curso)
-            ->get();
+        DB::transaction(function () use ($validated, $activityName, $calculator, $distribution) {
+            $existing = DB::table('curso_actividades as ca')
+                ->join('actividades as a', 'a.id_actividad', '=', 'ca.id_actividad')
+                ->where('ca.id_curso', $validated['id_curso'])
+                ->select('ca.id_curso_actividad', 'ca.porcentaje', 'a.porcentaje as porcentaje_base', 'a.actividad')
+                ->lockForUpdate()->get();
 
-        $cantidad = $actividades->count();
-        $porcentajeInput = $request->porcentaje;
-
-        DB::transaction(function () use ($request, $activityName, $actividades, $cantidad, $porcentajeInput) {
-
-            // Crear actividad
-            $actividad = Activity::create([
-                'actividad'   => $activityName,
-                'descripcion' => $request->descripcion,
-                'porcentaje'  => $porcentajeInput ?? 0,
+            $activity = Activity::create([
+                'actividad' => $activityName,
+                'descripcion' => $validated['descripcion'] ?? null,
+                'porcentaje' => $validated['porcentaje'] ?? 0,
             ]);
-
-            if ($porcentajeInput) {
-                // 🟡 MODO MIXTO
-                $restante = 100 - $porcentajeInput;
-
-                if ($restante < 0) {
-                    throw new \Exception("El porcentaje no puede ser mayor a 100%");
-                }
-
-                if ($cantidad > 0) {
-                    $nuevo = floor($restante / $cantidad);
-
-                    foreach ($actividades as $act) {
-                        DB::table('curso_actividades')
-                            ->where('id_curso_actividad', $act->id_curso_actividad)
-                            ->update(['porcentaje' => $nuevo]);
-                    }
-                }
-
-                $porcentajeFinal = $porcentajeInput;
-            } else {
-                // 🟢 MODO AUTOMÁTICO
-                $nuevoTotal = $cantidad + 1;
-                $porcentajeFinal = floor(100 / $nuevoTotal);
-
-                DB::table('curso_actividades')
-                    ->where('id_curso', $request->id_curso)
-                    ->update(['porcentaje' => $porcentajeFinal]);
-            }
-
-            // Insertar relación
-            DB::table('curso_actividades')->insert([
-                'id_curso' => $request->id_curso,
-                'id_actividad' => $actividad->id_actividad,
-                'fecha_entrega' => $request->fecha_entrega,
-                'hora_entrega' => $request->hora_entrega,
-                'porcentaje' => $porcentajeFinal,
+            $newId = DB::table('curso_actividades')->insertGetId([
+                'id_curso' => $validated['id_curso'],
+                'id_actividad' => $activity->id_actividad,
+                'fecha_entrega' => $validated['fecha_entrega'],
+                'hora_entrega' => $validated['hora_entrega'] ?? null,
+                'porcentaje' => 0,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+
+            $others = $existing->reject(fn ($item) => $calculator->isCalculatedMarker($item));
+            if ($others->isEmpty()) {
+                $weights = [$newId => 100];
+            } elseif (!is_null($validated['porcentaje'] ?? null)) {
+                $fixed = (int) $validated['porcentaje'];
+                $base = $others->mapWithKeys(fn ($item) => [$item->id_curso_actividad => (int) ($calculator->effectivePercentage($item) ?? 0)])->all();
+                $weights = [$newId => $fixed] + $distribution->distribute(100 - $fixed, $base);
+            } else {
+                $base = $others->mapWithKeys(fn ($item) => [$item->id_curso_actividad => (int) ($calculator->effectivePercentage($item) ?? 0)])->all();
+                $weights = $distribution->distribute(100, array_fill_keys([$newId, ...array_keys($base)], 1));
+            }
+
+            foreach ($weights as $id => $weight) {
+                DB::table('curso_actividades')->where('id_curso_actividad', $id)->update(['porcentaje' => $weight, 'updated_at' => now()]);
+            }
         });
 
-        return back()->with('success', 'Actividad registrada correctamente 🔥');
+        return back()->with('success', 'Actividad registrada correctamente.');
     }
 
-    public function asignar(Request $request)
+    public function asignar(Request $request, CourseGradeCalculator $calculator, PercentageDistributionService $distribution)
     {
         $request->validate([
             'id_curso' => 'required|exists:cursos,id_curso',
@@ -198,6 +237,7 @@ class ActivityController extends Controller
             'fecha_entrega' => 'required|date',
             'hora_entrega' => 'nullable|date_format:H:i',
         ]);
+        $this->authorizeCourse((int) $request->id_curso);
 
         $alreadyAssigned = DB::table('curso_actividades')
             ->where('id_curso', $request->id_curso)
@@ -211,28 +251,43 @@ class ActivityController extends Controller
         }
 
         $actividad = Activity::findOrFail($request->id_actividad);
+        if ($calculator->isCalculatedMarker($actividad)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['id_actividad' => 'El marcador promedio no se asigna como actividad calificable.']);
+        }
 
-        DB::table('curso_actividades')->insert([
-            'id_curso' => $request->id_curso,
-            'id_actividad' => $request->id_actividad,
-            'porcentaje' => $actividad->porcentaje,
-            'fecha_entrega' => $request->fecha_entrega,
-            'hora_entrega' => $request->hora_entrega,
-            'created_at' => now(),
-            'updated_at' => now()
-        ]);
+        DB::transaction(function () use ($request, $actividad, $calculator, $distribution) {
+            $existing = DB::table('curso_actividades as ca')
+                ->join('actividades as a', 'a.id_actividad', '=', 'ca.id_actividad')
+                ->where('ca.id_curso', $request->id_curso)
+                ->select('ca.id_curso_actividad', 'ca.porcentaje', 'a.porcentaje as porcentaje_base', 'a.actividad')
+                ->lockForUpdate()->get()
+                ->reject(fn ($item) => $calculator->isCalculatedMarker($item));
+            $newId = DB::table('curso_actividades')->insertGetId([
+                'id_curso' => $request->id_curso,
+                'id_actividad' => $actividad->id_actividad,
+                'porcentaje' => 0,
+                'fecha_entrega' => $request->fecha_entrega,
+                'hora_entrega' => $request->hora_entrega,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $weights = $existing->mapWithKeys(fn ($item) => [$item->id_curso_actividad => (int) ($calculator->effectivePercentage($item) ?? 0)])->all();
+                $weights[$newId] = (int) ($calculator->effectivePercentage(['porcentaje' => null, 'porcentaje_base' => $actividad->porcentaje]) ?? 0);
+            $weights = $distribution->distribute(100, $weights);
+            foreach ($weights as $id => $weight) {
+                DB::table('curso_actividades')->where('id_curso_actividad', $id)->update(['porcentaje' => $weight, 'updated_at' => now()]);
+            }
+        });
 
         return back()->with('success', 'Actividad asignada correctamente 🔥');
     }
 
-    public function updateFecha(Request $request, int $id)
+    public function updateFecha(Request $request, int $id, CourseGradeCalculator $calculator, PercentageDistributionService $distribution)
     {
         $request->validate([
             'fecha_entrega' => 'required|date',
             'hora_entrega'  => 'nullable|date_format:H:i',
-            'porcentaje'    => 'nullable|numeric|min:0|max:100',
-            'porcentajes'   => 'nullable|array',
-            'porcentajes.*' => 'numeric|min:0|max:100',
+            'porcentaje'    => 'nullable|integer|min:0|max:100',
         ]);
 
         $updateData = [
@@ -241,34 +296,69 @@ class ActivityController extends Controller
             'updated_at'    => now(),
         ];
 
-        if ($request->filled('porcentaje')) {
-            $updateData['porcentaje'] = $request->porcentaje;
-        }
-
-        $actividadActual = DB::table('curso_actividades')
-            ->where('id_curso_actividad', $id)
+        $actividadActual = DB::table('curso_actividades as ca')
+            ->join('actividades as a', 'a.id_actividad', '=', 'ca.id_actividad')
+            ->where('ca.id_curso_actividad', $id)
+            ->select('ca.*', 'a.actividad as nombre_actividad')
             ->first();
 
         if (!$actividadActual) {
             return response()->json(['ok' => false, 'message' => 'Actividad no encontrada.'], 404);
         }
+        $this->authorizeCourse((int) $actividadActual->id_curso);
 
-        $porcentajes = $request->input('porcentajes', []);
+        if ($calculator->isCalculatedMarker(['actividad' => $actividadActual->nombre_actividad])) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['porcentaje' => 'El marcador promedio no tiene porcentaje editable.']);
+        }
 
-        DB::transaction(function () use ($id, $updateData, $porcentajes) {
-            DB::table('curso_actividades')
-                ->where('id_curso_actividad', $id)
-                ->update($updateData);
+        DB::transaction(function () use ($id, $updateData, $actividadActual, $request, $calculator, $distribution) {
+            $activities = DB::table('curso_actividades as ca')
+                ->join('actividades as a', 'a.id_actividad', '=', 'ca.id_actividad')
+                ->where('ca.id_curso', $actividadActual->id_curso)
+                ->select('ca.id_curso_actividad', 'ca.porcentaje', 'a.porcentaje as porcentaje_base', 'a.actividad')
+                ->lockForUpdate()->get()
+                ->reject(fn ($item) => $calculator->isCalculatedMarker($item));
 
-            if (is_array($porcentajes)) {
-                foreach ($porcentajes as $idCursoActividad => $porcentaje) {
-                    DB::table('curso_actividades')
-                        ->where('id_curso_actividad', $idCursoActividad)
-                        ->update(['porcentaje' => $porcentaje, 'updated_at' => now()]);
+            $selected = $activities->firstWhere('id_curso_actividad', $id);
+            if (!$selected) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['actividad' => 'La actividad dejÃ³ de pertenecer al curso.']);
+            }
+
+            DB::table('curso_actividades')->where('id_curso_actividad', $id)->update($updateData);
+
+            if ($request->filled('porcentaje')) {
+                $fixed = (int) $request->input('porcentaje');
+                $others = $activities->reject(fn ($item) => (int) $item->id_curso_actividad === $id);
+                if ($others->isEmpty()) {
+                    $weights = [$id => 100];
+                } else {
+                    $base = $others->mapWithKeys(fn ($item) => [$item->id_curso_actividad => (int) ($calculator->effectivePercentage($item) ?? 0)])->all();
+                    $weights = [$id => $fixed] + $distribution->distribute(100 - $fixed, $base);
                 }
+            } else {
+                $weights = [];
+            }
+
+            foreach ($weights as $activityId => $weight) {
+                DB::table('curso_actividades')->where('id_curso_actividad', $activityId)->update(['porcentaje' => $weight, 'updated_at' => now()]);
             }
         });
 
         return response()->json(['ok' => true, 'message' => 'Fecha, hora y porcentajes actualizados correctamente.']);
+    }
+
+    private function authorizeCourse(int $courseId): void
+    {
+        $user = Auth::user();
+        if (!$user) {
+            abort(403);
+        }
+        $role = mb_strtolower(trim((string) $user->rol));
+        if ($role === 'administrador') {
+            return;
+        }
+        abort_unless($role === 'docente' && DB::table('docente_salon')
+            ->where('id_usuario', $user->id_usuario)->where('id_curso', $courseId)->exists(), 403,
+            'No tienes asignado este curso.');
     }
 }

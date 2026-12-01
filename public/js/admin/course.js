@@ -3,7 +3,7 @@ let cursoNombreActual = null;
 let docenteActual = null;
 let salonActual = null;
 let actividadesActuales = [];
-let porcentajesOriginales = {};
+let promediosActuales = {};
 
 function vista(ocultar, mostrar) {
     const elOcultar = document.getElementById(ocultar);
@@ -229,11 +229,11 @@ function abrirDetalle(idSalon) {
         .then((r) => r.json())
         .then((data) => {
             actividadesActuales = data.actividades || [];
-            porcentajesOriginales = {};
+            promediosActuales = data.promedios || {};
             actividadesActuales.forEach((act) => {
-                const porcentaje = Number(act.porcentaje ?? act.actividad.porcentaje ?? 0);
-                act.porcentaje = porcentaje;
-                porcentajesOriginales[act.id_curso_actividad] = porcentaje;
+                act.porcentaje = act.porcentaje === null || act.porcentaje === undefined
+                    ? null
+                    : Number(act.porcentaje);
             });
 
             const notasMap = {};
@@ -244,19 +244,20 @@ function abrirDetalle(idSalon) {
             let head = '<th class="fw-bold">Alumno</th>';
 
             actividadesActuales.forEach((act) => {
-                const porcentaje = act.porcentaje ?? act.actividad.porcentaje ?? 0;
+                const porcentaje = act.porcentaje;
+                const porcentajeLabel = porcentaje === null ? 'Inválido' : `${porcentaje}%`;
                 const fechaStr = act.fecha_entrega ? ` Â· ${act.fecha_entrega}` : '';
                 const horaStr = act.hora_entrega ? ` ${act.hora_entrega.slice(0, 5)}` : '';
                 head += `
                     <th class="text-center">
                         ${act.actividad.actividad}
                         <br>
-                        <small class="text-muted">${porcentaje}%${fechaStr}${horaStr}</small>
+                        <small class="text-muted">${porcentajeLabel}${fechaStr}${horaStr}</small>
                         <br>
                         <button type="button" class="btn btn-outline-secondary btn-sm mt-1 btn-editar-fecha"
                             data-id="${act.id_curso_actividad}"
                             data-nombre="${act.actividad.actividad}"
-                            data-porcentaje="${porcentaje}"
+                            data-porcentaje="${porcentaje ?? ''}"
                             data-fecha="${act.fecha_entrega ?? ''}"
                             data-hora="${act.hora_entrega ? act.hora_entrega.slice(0, 5) : ''}">
                             porcentaje / fecha
@@ -323,33 +324,13 @@ function recalcularPromedios() {
 
     rows.forEach(row => {
 
-        const inputs = row.querySelectorAll('input[type="number"]');
         const promCell = row.querySelector('.prom-cell');
 
         if (!promCell) return;
-
-        let total = 0;
-
-        inputs.forEach(input => {
-
-            const nota = parseFloat(input.value);
-            if (isNaN(nota)) return;
-
-            const idActividad = input.dataset.actividad;
-
-            const actividad = actividadesActuales.find(a =>
-                a.id_curso_actividad == idActividad
-            );
-
-            if (!actividad) return;
-
-            const peso = (actividad.porcentaje ?? 0) / 100;
-
-            total += nota * peso;
-
-        });
-
-        promCell.textContent = total.toFixed(2);
+        const studentId = row.querySelector('input[data-alumno]')?.dataset.alumno;
+        const result = promediosActuales[studentId] || {};
+        promCell.textContent = result.promedio ?? '—';
+        promCell.title = result.estado_promedio || '';
 
     });
 }
@@ -360,7 +341,7 @@ function actualizarEncabezadosActividades() {
         const actividad = actividadesActuales.find((a) => a.id_curso_actividad == id);
         if (!actividad) return;
 
-        button.dataset.porcentaje = actividad.porcentaje ?? 0;
+        button.dataset.porcentaje = actividad.porcentaje ?? '';
 
         const th = button.closest('th');
         if (!th) return;
@@ -369,39 +350,12 @@ function actualizarEncabezadosActividades() {
         if (small) {
             const fechaStr = actividad.fecha_entrega ? ` Â· ${actividad.fecha_entrega}` : '';
             const horaStr = actividad.hora_entrega ? ` ${actividad.hora_entrega.slice(0, 5)}` : '';
-            small.textContent = `${actividad.porcentaje ?? 0}%${fechaStr}${horaStr}`;
+            const porcentajeLabel = actividad.porcentaje === null || actividad.porcentaje === undefined
+                ? 'Inválido'
+                : `${actividad.porcentaje}%`;
+            small.textContent = `${porcentajeLabel}${fechaStr}${horaStr}`;
         }
     });
-}
-
-function distribuirDiferenciaPorcentajes(idActual, nuevoValor) {
-    const anterior = Number(porcentajesOriginales[idActual] ?? 0);
-    const diferencia = nuevoValor - anterior;
-    const otros = actividadesActuales.filter((act) => act.id_curso_actividad != idActual);
-
-    if (otros.length === 0) {
-        porcentajesOriginales[idActual] = Number(nuevoValor.toFixed(2));
-        const actividad = actividadesActuales.find((act) => act.id_curso_actividad == idActual);
-        if (actividad) actividad.porcentaje = porcentajesOriginales[idActual];
-        return;
-    }
-
-    const ajuste = diferencia / otros.length;
-
-    otros.forEach((act) => {
-        let valor = Number(porcentajesOriginales[act.id_curso_actividad] ?? 0);
-        let nuevo = valor - ajuste;
-        if (nuevo < 0) nuevo = 0;
-        nuevo = Number(nuevo.toFixed(2));
-        porcentajesOriginales[act.id_curso_actividad] = nuevo;
-        act.porcentaje = nuevo;
-    });
-
-    porcentajesOriginales[idActual] = Number(nuevoValor.toFixed(2));
-    const actividadActual = actividadesActuales.find((act) => act.id_curso_actividad == idActual);
-    if (actividadActual) actividadActual.porcentaje = porcentajesOriginales[idActual];
-
-    actualizarEncabezadosActividades();
 }
 
 function guardarNotasDetalle() {
@@ -437,7 +391,7 @@ function guardarNotasDetalle() {
             'X-CSRF-TOKEN': token,
             Accept: 'application/json',
         },
-        body: JSON.stringify({ notas }),
+        body: JSON.stringify({ id_curso: Number(cursoActual), notas }),
     })
         .then(async (r) => {
             if (!r.ok) {
@@ -447,6 +401,8 @@ function guardarNotasDetalle() {
             return r.json();
         })
         .then((resp) => {
+            promediosActuales = resp.promedios || promediosActuales;
+            recalcularPromedios();
             alert(resp.message || 'Notas guardadas correctamente.');
         })
         .catch((error) => {
@@ -482,21 +438,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.addEventListener('input', function (e) {
         if (e.target.matches('#tabla-alumnos input[type="number"]')) {
-            recalcularPromedios();
-            return;
-        }
-
-        if (e.target.classList.contains('input-porcentaje')) {
-            const idActual = e.target.dataset.id;
-            if (!idActual) return;
-
-            const nuevo = parseFloat(e.target.value);
-            if (isNaN(nuevo)) return;
-
-            distribuirDiferenciaPorcentajes(idActual, nuevo);
-            e.target.value = porcentajesOriginales[idActual];
-            recalcularPromedios();
-            return;
+            const cell = e.target.closest('tr')?.querySelector('.prom-cell');
+            if (cell) cell.title = 'El promedio se actualizará al guardar las notas.';
         }
     });
 
@@ -571,10 +514,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (porcentaje !== '') {
                 payload.porcentaje = Number(porcentaje);
-            }
-
-            if (Object.keys(porcentajesOriginales).length) {
-                payload.porcentajes = porcentajesOriginales;
             }
 
             fetch(`${baseUrl}/${id}/fecha`, {

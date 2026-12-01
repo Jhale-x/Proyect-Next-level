@@ -158,7 +158,7 @@
 
                 {{-- APODERADO --}}
                 <div class="card p-3 mb-3">
-                    <label><input type="checkbox" id="chkApoderado"> Registrar apoderado</label>
+                    <label><input type="checkbox" id="chkApoderado" name="registrar_apoderado" value="1"> Registrar apoderado</label>
 
                     <div id="bloque-apoderado" class="d-none mt-3">
                         <div class="row g-3">

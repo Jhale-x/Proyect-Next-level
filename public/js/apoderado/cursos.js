@@ -24,10 +24,9 @@ function abrirCurso(idCurso, nombreCurso) {
         .then(data => {
 
             let html = '';
-            let suma = 0;
-            let cantidad = 0;
+            const alumnos = data.alumnos || [];
 
-            if (data.actividades.length === 0) {
+            if (alumnos.length === 0) {
 
                 html = `
                     <tr>
@@ -38,39 +37,17 @@ function abrirCurso(idCurso, nombreCurso) {
                 `;
 
             } else {
-
-                data.actividades.forEach(act => {
-
-                    let nota = '-';
-
-                    if (act.nota !== null && act.nota !== undefined) {
-                        nota = act.nota;
-                        suma += parseFloat(act.nota);
-                        cantidad++;
-                    }
-
-                    html += `
-                        <tr>
-                            <td>${act.actividad}</td>
-                            <td>${act.fecha_entrega ?? '-'}</td>
-                            <td>${act.hora_entrega ?? '-'}</td>
-                            <td>
-                                <span class="badge bg-primary">
-                                    ${nota}
-                                </span>
-                            </td>
-                        </tr>
-                    `;
+                alumnos.forEach(alumno => {
+                    html += `<tr class="table-light"><th colspan="4">${alumno.apellido} ${alumno.nombre} · Promedio: ${alumno.promedio ?? '—'} (${alumno.estado_promedio})</th></tr>`;
+                    (alumno.actividades || []).forEach(act => {
+                        const nota = act.nota === null || act.nota === undefined ? '—' : act.nota;
+                        html += `<tr><td>${act.actividad}</td><td>${act.fecha_entrega ?? '—'}</td><td>${act.hora_entrega ?? '—'}</td><td><span class="badge bg-primary">${nota}</span></td></tr>`;
+                    });
                 });
             }
 
             tabla.innerHTML = html;
-
-            const promedio = cantidad > 0
-                ? (suma / cantidad).toFixed(2)
-                : '-';
-
-            document.getElementById('promedio-general').textContent = promedio;
+            document.getElementById('promedio-general').textContent = 'Promedios oficiales por alumno';
         })
         .catch(error => {
 

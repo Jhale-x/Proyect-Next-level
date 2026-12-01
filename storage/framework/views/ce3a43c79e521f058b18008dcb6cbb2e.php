@@ -21,7 +21,8 @@
 
             <?php $__currentLoopData = $cursos; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $curso): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                 <div class="conversation-card"
-                    onclick="AuxiliarMessages.abrirCurso(<?php echo e($curso->id_curso); ?>, '<?php echo e($curso->materia); ?>')">
+                    data-course-id="<?php echo e((int) $curso->id_curso); ?>" data-course-name="<?php echo e($curso->materia); ?>"
+                    role="button" tabindex="0">
 
                     <div class="conversation-header">
                         <div>

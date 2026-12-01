@@ -25,7 +25,7 @@ class LoginController extends Controller
     }
     public function showUser()
     {
-        return view('auth.login_user');
+        return view('auth.react-login');
     }
     public function showApoderado()
     {
@@ -109,7 +109,7 @@ class LoginController extends Controller
 
         $rol = strtolower($user->rol);
         if ($rol === 'administrador') {
-            return redirect('/admin/dashboard');
+            return redirect()->route('admin.dashboard');
         } elseif ($rol === 'docente') {
             return redirect()->route('docente.pagina_institucional');
         } elseif ($rol === 'auxiliar') {

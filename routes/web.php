@@ -26,6 +26,9 @@ use App\Http\Controllers\MatriculaController;
 
 
 // --- RUTAS PÚBLICAS ---
+Route::get('/react-test', function () {
+    return view('react-test');
+})->name('react.test');
 Route::get('/', function () {
     return redirect()->route('portal');
 });
@@ -41,7 +44,7 @@ Route::prefix('auth')->group(function () {
     Route::get('/intranet', fn() => view('intranet'))->name('portal');
     Route::get('/login-academia', [LoginController::class, 'showAcademia'])->name('login.academia');
     Route::get('/login-colegio', [LoginController::class, 'showColegio'])->name('login.colegio');
-    Route::get('/login-familia', [LoginController::class, 'showApoderado'])->name('login.familia');
+    Route::get('/login-familia', [LoginController::class, 'showApoderado'])->name('login.familia.show');
     Route::post('/login-alumno', [LoginController::class, 'loginAlumno'])->name('login.alumno');
     Route::post('/login-familia', [LoginController::class, 'loginFamilia'])->name('login.familia');
     Route::get('/login-user', [LoginController::class, 'showUser'])->name('login.user');
@@ -110,9 +113,9 @@ Route::prefix('admin')->middleware(['auth', 'role:administrador'])->group(functi
     Route::post('/facultades/store-multiple', [FacultadController::class, 'storeMultiple'])->name('admin.facultades.storeMultiple');
 
     Route::prefix('config')->group(function () {
-        Route::post('/secciones/multiple', [NivelController::class, 'storeSecciones'])->name('admin.config.secciones.storeMultiple');
-        Route::post('/grados/multiple', [NivelController::class, 'storeGrados'])->name('admin.config.grados.storeMultiple');
-        Route::post('/facultades/multiple', [NivelController::class, 'storeFacultades'])->name('admin.config.facultades.storeMultiple');
+        Route::post('/secciones/multiple', [SeccionController::class, 'storeMultiple'])->name('admin.config.secciones.storeMultiple');
+        Route::post('/grados/multiple', [GradoController::class, 'storeMultiple'])->name('admin.config.grados.storeMultiple');
+        Route::post('/facultades/multiple', [FacultadController::class, 'storeMultiple'])->name('admin.config.facultades.storeMultiple');
     });
 
     // --- ETI ---
@@ -135,7 +138,7 @@ Route::prefix('admin')->middleware(['auth', 'role:administrador'])->group(functi
 
     // --- ACTIVIDADES (Corregido para evitar RouteNotFound) ---
     Route::prefix('activities')->group(function () {
-        Route::get('/', [ActivityController::class, 'index'])->name('admin.activity');
+        Route::get('/', [ActivityController::class, 'index']);
         Route::post('/store', [ActivityController::class, 'store'])->name('admin.activities.store');
         Route::post('/asignar', [ActivityController::class, 'asignar'])->name('admin.activities.asignar');
         Route::put('/{id}/fecha', [ActivityController::class, 'updateFecha'])->name('admin.activities.updateFecha');
@@ -148,7 +151,6 @@ Route::prefix('admin')->middleware(['auth', 'role:administrador'])->group(functi
 
         Route::post('/iniciar', [MessageController::class, 'iniciarConversacion'])->name('admin.messages.iniciar');
         Route::get('/cursos', [MessageController::class, 'cursosAdmin'])->name('admin.messages.cursos');
-        Route::get('/get-chat/{id_curso}', [MessageController::class, 'getMessagesByCurso'])->name('admin.messages.getChat');
         Route::get('/curso/{id}/salones', [MessageController::class, 'salonesCurso'])->name('admin.messages.salones');
         Route::get('/conversaciones/{idSalon}', [MessageController::class, 'conversaciones'])->name('admin.messages.conversaciones');
 
@@ -157,7 +159,6 @@ Route::prefix('admin')->middleware(['auth', 'role:administrador'])->group(functi
         Route::post('/responder', [MessageController::class, 'responder'])
             ->name('admin.messages.responder');
 
-        Route::post('/store-ajax', [MessageController::class, 'storeAjax'])->name('admin.messages.ajax');
         Route::post('/store-ajax', [MessageController::class, 'storeAjax'])->name('admin.messages.store');
         Route::get('/buscar-usuarios', [MessageController::class, 'buscarUsuarios'])
             ->name('admin.buscar.usuarios');
@@ -191,8 +192,6 @@ Route::prefix('docente')->middleware(['auth', 'role:docente'])->group(function (
     // --- CURSOS Y SALONES ---
     Route::prefix('courses')->group(function () {
         Route::get('/', [CourseController::class, 'docenteIndex'])->name('docente.courses');
-        Route::post('/', [CourseController::class, 'store'])->name('admin.courses.store');
-        Route::get('/{id_curso}/docentes', [CourseController::class, 'docentes'])->name('admin.courses.docentes');
         Route::get('/{id_curso}/salones', [CourseController::class, 'salonesPorCursoDocente']);
     });
 
@@ -237,7 +236,6 @@ Route::prefix('docente')->middleware(['auth', 'role:docente'])->group(function (
 
         Route::post('/iniciar', [MessageController::class, 'iniciarConversacion'])->name('docente.messages.iniciar');
         Route::get('/cursos', [MessageController::class, 'cursosDocente'])->name('docente.messages.cursos');
-        Route::get('/get-chat/{id_curso}', [MessageController::class, 'getMessagesByCurso'])->name('docente.messages.getChat');
         Route::get('/curso/{id}/salones', [MessageController::class, 'salonesCurso'])->name('docente.messages.salones');
         Route::get('/conversaciones/{idSalon}', [MessageController::class, 'conversaciones'])->name('docente.messages.conversaciones');
 
@@ -276,11 +274,10 @@ Route::prefix('docente')->middleware(['auth', 'role:docente'])->group(function (
     // ==================================================
     // 🧪 ETI
     // ==================================================
-    Route::get('/eti', fn() => view('Docentes.eti'))
+    Route::get('/eti', [EtisController::class, 'etiIndex'])
         ->name('docente.eti');
     // --- ETI ---
     Route::prefix('eti')->group(function () {
-        Route::get('/', [EtisController::class, 'etiIndex'])->name('admin.eti');
         Route::get('/notas', [EtisController::class, 'getNotas']);
         Route::get('/grados/{id_nivel}', [EtisController::class, 'getGradosByNivel']);
         Route::post('/alumnos', [EtisController::class, 'getAlumnos']);
@@ -291,28 +288,16 @@ Route::prefix('docente')->middleware(['auth', 'role:docente'])->group(function (
     });
 
 
-    
-    Route::get('/docente/activities', [App\Http\Controllers\ActivityController::class, 'porCurso'])->name('docente.activities');
+
     Route::get('/activity', [ActivityController::class, 'index'])->name('docente.activity');
 });
 
 // --- ROL AUXILIAR ---
 Route::prefix('auxiliar')->middleware(['auth', 'role:auxiliar'])->group(function () {
-    Route::get('/dashboard', fn() => view('auxiliar.dashboard'))->name('auxiliar.dashboard');
+    Route::get('/dashboard', [Pagina_InstitucionalController::class, 'auxiliarIndex'])->name('auxiliar.dashboard');
     Route::get('/pagina-institucional', [Pagina_InstitucionalController::class, 'auxiliarIndex'])->name('auxiliar.pagina_institucional');
     Route::get('/buscar-alumnos', [MessageController::class, 'buscarAlumnos'])->name('auxiliar.messages.search');
 
-    Route::prefix('eta')->group(function () {
-        Route::get('/', [EtiController::class, 'etaIndex'])->name('auxiliar.eta');
-        Route::get('/grados/{id_nivel}', [EtiController::class, 'getGradosByNivel']);
-        Route::post('/alumnos', [EtiController::class, 'getAlumnos']);
-        Route::post('/guardar-promedio', [EtiController::class, 'guardarPromedio']);
-        Route::post('/guardar-multiples-promedios', [EtiController::class, 'guardarMultiplesPromedios']);
-        Route::get('/promedios', [EtiController::class, 'getPromedios']);
-        Route::get('/exportar', [EtiController::class, 'exportarPromedios']);
-    });
-
-    // --- ETA ---
     Route::prefix('eta')->group(function () {
         Route::get('/', [EtiController::class, 'etaIndex'])->name('auxiliar.eta');
         Route::get('/notas', [EtiController::class, 'getNotas']);
@@ -336,7 +321,6 @@ Route::prefix('auxiliar')->middleware(['auth', 'role:auxiliar'])->group(function
 
         Route::post('/iniciar', [MessageController::class, 'iniciarConversacion'])->name('auxiliar.messages.iniciar');
         Route::get('/cursos', [MessageController::class, 'cursosAuxiliar'])->name('auxiliar.messages.cursos');
-        Route::get('/get-chat/{id_curso}', [MessageController::class, 'getMessagesByCurso'])->name('auxiliar.messages.getChat');
         Route::get('/curso/{id}/salones', [MessageController::class, 'salonesCurso'])->name('auxiliar.messages.salones');
         Route::get('/conversaciones/{idSalon}', [MessageController::class, 'conversaciones'])->name('auxiliar.messages.conversaciones');
 
@@ -360,7 +344,7 @@ Route::prefix('alumno')->middleware(['auth:alumno'])->group(function () {
     // ==================================================
     // 🏠 DASHBOARD / INICIO
     // ==================================================
-    Route::get('/dashboard', fn() => view('Alumno.dashboard'))
+    Route::get('/dashboard', [CourseController::class, 'alumnoDashboard'])
         ->name('alumno.dashboard');
 
     Route::get('/pagina-institucional', [Pagina_InstitucionalController::class, 'alumnoIndex'])
@@ -417,7 +401,6 @@ Route::prefix('alumno')->middleware(['auth:alumno'])->group(function () {
 
         Route::post('/iniciar', [MessageController::class, 'iniciarConversacion'])->name('alumno.messages.iniciar');
         Route::get('/cursos', [MessageController::class, 'cursosAlumno'])->name('alumno.messages.cursos');
-        Route::get('/get-chat/{id_curso}', [MessageController::class, 'getMessagesByCurso'])->name('alumno.messages.getChat');
         Route::get('/curso/{id}/salones', [MessageController::class, 'salonesCurso'])->name('alumno.messages.salones');
         Route::get('/conversaciones/{idSalon}', [MessageController::class, 'conversaciones'])->name('alumno.messages.conversaciones');
 

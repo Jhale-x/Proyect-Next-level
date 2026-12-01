@@ -21,7 +21,8 @@
 
             @foreach ($cursos as $curso)
                 <div class="conversation-card"
-                    onclick="AlumnoMessages.abrirCurso({{ $curso->id_curso }}, '{{ $curso->materia }}')">
+                    data-course-id="{{ (int) $curso->id_curso }}" data-course-name="{{ $curso->materia }}"
+                    role="button" tabindex="0">
 
                     <div class="conversation-header">
                         <div>

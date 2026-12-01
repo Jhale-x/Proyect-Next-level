@@ -22,10 +22,10 @@
                             <i class="bi bi-book"></i>
                         </div>
                         <div class="course-info">
-                            <h4>{{ $curso->nombre }}</h4>
+                            <h4>{{ $curso->materia }}</h4>
                             <p>Docente: {{ $curso->docente ?? 'No asignado' }}</p>
                         </div>
-                        <a href="{{ route('alumno.courses.show', $curso->id_curso) }}" class="btn-course">Ver Curso</a>
+                        <a href="{{ route('alumno.courses') }}" class="btn-course">Ver Curso</a>
                     </div>
                 @empty
                     <div class="alert alert-info">No tienes cursos asignados aún.</div>
